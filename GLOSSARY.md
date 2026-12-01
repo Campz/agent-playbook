@@ -1,0 +1,65 @@
+# Playbook Generator
+
+Ferramenta em que um desenvolvedor define como seu agente de IA deve delegar trabalho para diferentes agentes, modelos e níveis de esforço, conforme a situação.
+
+## Language
+
+### Playbook
+
+**Playbook**:
+O conjunto de papéis, cada um com sua atribuição, que define como um desenvolvedor distribui trabalho entre agentes e modelos. É sempre pessoal de um desenvolvedor.
+_Avoid_: Estratégia, config, perfil
+
+**Playbook global**:
+O playbook de um desenvolvedor que vale para todos os seus projetos.
+_Avoid_: Playbook padrão, playbook base
+
+**Playbook do projeto**:
+O playbook de um desenvolvedor para um projeto específico, que adiciona, substitui ou desativa papéis inteiros do seu playbook global.
+_Avoid_: Override, playbook local
+
+**Preset**:
+Um playbook sugerido pronto (Balanceado, Econômico ou Agressivo), montado a partir dos agentes disponíveis, que serve de ponto de partida para customização.
+_Avoid_: Template, estratégia sugerida
+
+**Papel**:
+Uma situação de uso nomeada, com uma descrição de quando se aplica (ex.: Arquiteto, Operador principal, Testes unitários com cenários já descritos).
+_Avoid_: Tarefa, tipo de tarefa, função, role
+
+**Papel padrão**:
+Um papel que o app oferece pronto, com descrição de quando usar, e que o desenvolvedor pode editar, renomear ou remover.
+_Avoid_: Papel built-in, papel do sistema
+
+**Atribuição**:
+O vínculo de um papel com exatamente um agente, um modelo e um esforço. Variações (ex.: mesma tarefa com esforço maior) são papéis distintos.
+_Avoid_: Mapeamento, binding
+
+**Atribuição inválida**:
+Uma atribuição cujo agente não está mais disponível ou cujo modelo não está no catálogo.
+_Avoid_: Atribuição quebrada
+
+**Orquestrador**:
+O agente com quem o desenvolvedor conversa, que lê o playbook e delega cada parte do trabalho ao papel correspondente. Não faz parte do playbook; o mesmo playbook serve a qualquer orquestrador.
+_Avoid_: Agente principal, operador principal, coordenador
+
+### Agentes e modelos
+
+**Agente**:
+Uma ferramenta de IA de linha de comando instalada na máquina do desenvolvedor (ex.: Claude Code, Codex, OpenCode).
+_Avoid_: CLI, ferramenta, provider
+
+**Modelo**:
+Um modelo de IA oferecido por um agente (ex.: Opus 5.5 no Claude Code, Sol no Codex).
+_Avoid_: LLM, engine
+
+**Esforço**:
+O nível de raciocínio pedido a um modelo (ex.: baixo, médio, alto), quando o agente suporta.
+_Avoid_: Reasoning, thinking level
+
+**Catálogo**:
+O conhecimento do app sobre quais modelos cada agente oferece, sua faixa de custo e capacidade, e os esforços suportados.
+_Avoid_: Registry, lista de modelos
+
+**Modelo sem classificação**:
+Um modelo descoberto num agente mas ausente do catálogo curado; só entra em presets depois que o desenvolvedor informa sua faixa de custo e capacidade.
+_Avoid_: Modelo desconhecido, modelo novo

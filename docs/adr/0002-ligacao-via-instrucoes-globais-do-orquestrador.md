@@ -1,0 +1,3 @@
+# Ligação com o orquestrador via arquivo de instruções global
+
+O app instala, uma única vez, um bloco estável no arquivo de instruções global de cada orquestrador (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, equivalente no OpenCode) mandando seguir `.playbook/playbook.md` do projeto, ou o playbook global se não houver. Rejeitamos gravar arquivos de instrução por projeto (`CLAUDE.local.md`, `AGENTS.override.md`) porque o `AGENTS.override.md` do Codex substitui o `AGENTS.md` do time em vez de somar, e porque um mecanismo único funciona igual para todos os orquestradores sem tocar em arquivos versionados.
