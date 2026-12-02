@@ -110,7 +110,7 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
 
 function Workspace({ context }: { context: AppContext }) {
   const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
-  const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global'; initialPlaybook?: Playbook } | null>(null)
+  const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global'; initialPlaybook?: Playbook; basedOn?: string } | null>(null)
   const [bindingRevision, setBindingRevision] = useState(0)
   const refreshBindings = useCallback(() => setBindingRevision((revision) => revision + 1), [])
 
@@ -133,8 +133,8 @@ function Workspace({ context }: { context: AppContext }) {
     return () => controller.abort()
   }, [context.mode])
 
-  function openEditor(scope: 'project' | 'global', initialPlaybook?: Playbook) {
-    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, scope, initialPlaybook }))
+  function openEditor(scope: 'project' | 'global', initialPlaybook?: Playbook, basedOn?: string) {
+    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, scope, initialPlaybook, basedOn }))
     setView('playbook')
   }
 
@@ -169,12 +169,13 @@ function Workspace({ context }: { context: AppContext }) {
       )}
       {view === 'presets' && (
         <PresetPicker
-          onSelect={(playbook) => openEditor(editor?.scope ?? (context.mode === 'project' ? 'project' : 'global'), playbook)}
+          onSelect={(playbook, basedOn) => openEditor(editor?.scope ?? (context.mode === 'project' ? 'project' : 'global'), playbook, basedOn)}
           onBack={editor ? undefined : () => setView('detection')}
         />
       )}
       {editor && (
-        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope} initialPlaybook={editor.initialPlaybook} />
+        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope}
+          initialPlaybook={editor.initialPlaybook} basedOn={editor.basedOn} />
       )}
       <OrchestratorBindings key={`bindings-${bindingRevision}`} />
     </>

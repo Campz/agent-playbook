@@ -6,6 +6,7 @@ import type { Preset } from '../src/presets.js'
 import { createApp } from '../src/server/app.js'
 import type { CommandRunner } from '../src/server/app.js'
 import { catalog } from '../src/server/catalog.js'
+import { defaultRoles } from '../src/server/default-roles.js'
 
 describe('presets pela API', () => {
   let home: string
@@ -215,5 +216,24 @@ describe('presets pela API', () => {
     })
     expect(response.status).toBe(200)
     expect(await status()).toEqual({ exists: true })
+  })
+
+  it('expõe os papéis padrão sem atribuição para o cartão Personalizado, mesmo com playbook global salvo', async () => {
+    const getDefaultRoles = async () => {
+      const response = await app.request('/api/default-roles')
+      expect(response.status).toBe(200)
+      return response.json()
+    }
+    const expected = defaultRoles.map(({ id, name, whenToUse }) => ({ id, name, whenToUse }))
+    expect(await getDefaultRoles()).toEqual(expected)
+
+    const [balanced] = (await getPresets()).filter(({ id }) => id === 'balanced')
+    const saved = await app.request('/api/playbook/global', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(balanced.playbook.slice(0, 2)),
+    })
+    expect(saved.status).toBe(200)
+    expect(await getDefaultRoles()).toEqual(expected)
   })
 })

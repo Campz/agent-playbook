@@ -196,10 +196,11 @@ function RoleCard({ role, origin, position, inventory, removeLabel, onChange, on
   )
 }
 
-export function PlaybookEditor({ active, scope, initialPlaybook }: {
+export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
   active: boolean
   scope: 'global' | 'project'
   initialPlaybook?: Playbook
+  basedOn?: string
 }) {
   const endpoint = `/api/playbook/${scope}`
   const title = scope === 'project' ? strings.playbookProject : strings.playbookGlobal
@@ -211,6 +212,7 @@ export function PlaybookEditor({ active, scope, initialPlaybook }: {
   const [inventoryError, setInventoryError] = useState(false)
   const [issues, setIssues] = useState<PlaybookIssue[]>([])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'global' | 'project'>('idle')
+  const [draftSaved, setDraftSaved] = useState(false)
 
   useEffect(() => {
     if (scope === 'global' && initialPlaybook) return
@@ -282,6 +284,7 @@ export function PlaybookEditor({ active, scope, initialPlaybook }: {
         setSaveStatus('idle')
         return
       }
+      setDraftSaved(true)
       if (scope === 'project') {
         const saved: ProjectPlaybookSave = await response.json()
         setDraft(projectDraft(saved))
@@ -299,6 +302,7 @@ export function PlaybookEditor({ active, scope, initialPlaybook }: {
   return (
     <section className="playbook-editor" aria-labelledby="playbook-editor-title" hidden={!active}>
       <h2 id="playbook-editor-title">{title}</h2>
+      {basedOn && !draftSaved && draft && <p className="playbook-based-on">{basedOn}</p>}
       {draft?.hasGlobal === false && <p>{strings.firstProjectSave}</p>}
       {loadError && <p role="alert">{loadError}</p>}
       {!draft && !loadError && <p role="status">{strings.loadingPlaybook}</p>}

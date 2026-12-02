@@ -162,6 +162,8 @@ export function createApp(dependencies: AppDependencies) {
     return c.json(generatePresets(await classifications.apply(await getInventory()), defaultRoles))
   })
 
+  app.get('/api/default-roles', (c) => c.json(defaultPlaybook()))
+
   app.get('/api/playbook/global/status', async (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json({ exists: await playbook.exists() })
