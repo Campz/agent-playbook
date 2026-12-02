@@ -19,6 +19,53 @@ function IssueList({ issues }: { issues: PlaybookIssue[] }) {
   )
 }
 
+type PreviewResult = { markdown: string } | { issues: PlaybookIssue[] } | { error: true }
+
+function MarkdownPreview({ roles, active }: { roles: DraftRole[]; active: boolean }) {
+  const [preview, setPreview] = useState<{ roles: DraftRole[]; result: PreviewResult } | null>(null)
+  const result = preview?.roles === roles ? preview.result : null
+
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    function show(result: PreviewResult) {
+      if (!controller.signal.aborted) setPreview({ roles, result })
+    }
+    async function load() {
+      const response = await fetch('/api/playbook/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(roles),
+        signal: controller.signal,
+      })
+      if (response.status === 400) {
+        const body: PlaybookError = await response.json()
+        show({ issues: body.issues })
+      } else if (response.ok) {
+        const body: { markdown: string } = await response.json()
+        show(body)
+      } else {
+        show({ error: true })
+      }
+    }
+    const timer = window.setTimeout(() => void load().catch(() => show({ error: true })), 200)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [active, roles])
+
+  return (
+    <section className="markdown-preview" aria-labelledby="markdown-preview-title">
+      <h3 id="markdown-preview-title">{strings.markdownPreview}</h3>
+      {!result && <p role="status">{strings.loadingMarkdownPreview}</p>}
+      {result && 'issues' in result && <IssueList issues={result.issues} />}
+      {result && 'error' in result && <p role="alert">{strings.markdownPreviewError}</p>}
+      {result && 'markdown' in result && <pre tabIndex={0} lang="en">{result.markdown}</pre>}
+    </section>
+  )
+}
+
 function RoleCard({ role, position, inventory, onChange, onRemove }: {
   role: DraftRole
   position: number
@@ -206,6 +253,7 @@ export function PlaybookEditor({ active }: { active: boolean }) {
           {saveStatus === 'error' && <p role="alert">{strings.playbookSaveError}</p>}
         </form>
       )}
+      {roles && <MarkdownPreview roles={roles} active={active} />}
     </section>
   )
 }

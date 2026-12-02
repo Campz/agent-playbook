@@ -53,6 +53,9 @@ export const strings = {
   savingPlaybook: 'Salvando playbook…',
   playbookSaved: 'Playbook global salvo.',
   playbookSaveError: 'Não foi possível salvar o playbook global.',
+  markdownPreview: 'Prévia do Markdown',
+  loadingMarkdownPreview: 'Atualizando a prévia…',
+  markdownPreviewError: 'Não foi possível gerar a prévia do Markdown.',
   tiers: {
     free: 'Grátis',
     low: 'Baixa',

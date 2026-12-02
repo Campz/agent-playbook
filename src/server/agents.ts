@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentId, DetectedAgent } from '../detection.js'
+import type { Role } from '../playbook.js'
 import type { AppDependencies } from './app.js'
 
 type DetectionEnvironment = Pick<AppDependencies, 'cwd' | 'runCommand'>
@@ -13,9 +14,12 @@ type AgentIdentity = {
   binary: string
 }
 
-interface AgentAdapter extends AgentIdentity {
+type Assignment = NonNullable<Role['assignment']>
+
+export interface AgentAdapter extends AgentIdentity {
   detect(environment: DetectionEnvironment): Promise<DetectedAgent>
   listModels?(environment: AppDependencies): Promise<LiveModel[]>
+  buildDelegationCommand(assignment: Assignment): string
 }
 
 const VERSION_TIMEOUT_MS = 5_000
@@ -24,6 +28,7 @@ const version = String.raw`v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)(?=\s|$)`
 function createVersionAdapter(
   identity: AgentIdentity,
   prefix: string,
+  buildDelegationCommand: AgentAdapter['buildDelegationCommand'],
   listModels?: AgentAdapter['listModels'],
 ): AgentAdapter {
   const versionPattern = new RegExp(`^\\s*(?:${prefix}\\s+)?${version}`, 'im')
@@ -32,6 +37,7 @@ function createVersionAdapter(
   return {
     ...identity,
     listModels,
+    buildDelegationCommand,
     async detect({ cwd, runCommand }) {
       const unavailable = { id, name, installed: false, version: null } as const
       try {
@@ -45,6 +51,16 @@ function createVersionAdapter(
       }
     },
   }
+}
+
+function shellArgument(value: string): string {
+  return /^[\w./-][\w./#=-]*$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`
+}
+
+function effortArgument(effort: string | undefined): string {
+  // Validated Claude Code and Codex assignments always specify an effort.
+  if (effort === undefined) throw new Error('Missing delegation effort')
+  return shellArgument(effort)
 }
 
 async function listCodexModels({ home }: AppDependencies): Promise<LiveModel[]> {
@@ -85,15 +101,18 @@ async function listOpenCodeModels({ cwd, runCommand }: AppDependencies): Promise
 const claudeCode = createVersionAdapter(
   { id: 'claude', name: 'Claude Code', binary: 'claude' },
   'claude(?: code)?',
+  ({ modelId, effort }) => `claude -p --model ${shellArgument(modelId)} --effort ${effortArgument(effort)} "<task>"`,
 )
 const codex = createVersionAdapter(
   { id: 'codex', name: 'Codex', binary: 'codex' },
   'codex(?:-cli)?',
+  ({ modelId, effort }) => `codex exec -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)} "<task>"`,
   listCodexModels,
 )
 const openCode = createVersionAdapter(
   { id: 'opencode', name: 'OpenCode', binary: 'opencode' },
   'opencode',
+  ({ modelId }) => `opencode run -m ${shellArgument(modelId)} "<task>"`,
   listOpenCodeModels,
 )
 

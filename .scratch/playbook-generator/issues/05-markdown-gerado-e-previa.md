@@ -4,12 +4,12 @@
 
 **Blocked by:** 04 (Editor do playbook global)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Markdown global regenerado a cada salvamento, ao lado do YAML global
-- [ ] Comando de delegação correto para cada um dos três adaptadores, com modelo e esforço
-- [ ] Regras fixas presentes no markdown
-- [ ] Papel sem atribuição marcado para o orquestrador fazer
-- [ ] Caso de subagente nativo descrito para o agente do próprio orquestrador
-- [ ] Prévia ao vivo na UI reflete edições ainda não salvas
-- [ ] Testes verificam o conteúdo do markdown por adaptador e as regras fixas
+- [x] Markdown global regenerado a cada salvamento, ao lado do YAML global
+- [x] Comando de delegação correto para cada um dos três adaptadores, com modelo e esforço
+- [x] Regras fixas presentes no markdown
+- [x] Papel sem atribuição marcado para o orquestrador fazer
+- [x] Caso de subagente nativo descrito para o agente do próprio orquestrador
+- [x] Prévia ao vivo na UI reflete edições ainda não salvas
+- [x] Testes verificam o conteúdo do markdown por adaptador e as regras fixas

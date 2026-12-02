@@ -8,6 +8,7 @@ import { playbookIssues, playbookSchema } from '../playbook.js'
 import type { PlaybookError } from '../playbook.js'
 import { agentAdapters } from './agents.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
+import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPlaybookStore } from './playbook-store.js'
 
 export type CommandResult = {
@@ -77,8 +78,17 @@ export function createApp(dependencies: AppDependencies) {
     if (!result.success) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
-    await playbook.save(result.data)
+    await playbook.save(result.data, renderPlaybookMarkdown(result.data, agentAdapters))
     return c.json(result.data)
+  })
+
+  app.post('/api/playbook/preview', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null)
+    const result = playbookSchema.safeParse(input)
+    if (!result.success) {
+      return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
+    }
+    return c.json({ markdown: renderPlaybookMarkdown(result.data, agentAdapters) })
   })
 
   app.put('/api/classifications', async (c) => {
