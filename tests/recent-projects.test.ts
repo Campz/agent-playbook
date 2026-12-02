@@ -15,6 +15,7 @@ describe('projetos recentes', () => {
 
   const context = { mode: 'global' } as const
   const role = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise o código.' }
+  const activeBase = { id: expect.any(String), name: 'Meu playbook', usesActive: true }
   const runCommand: CommandRunner = async (command, args, cwd) => {
     if (command !== 'git') return { exitCode: 1, stdout: '', stderr: '' }
     const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
@@ -102,6 +103,7 @@ describe('projetos recentes', () => {
     expect(await savedProjects()).toEqual([beta, alpha])
     expect(await (await app.request('/api/playbook/project')).json()).toEqual({
       hasGlobal: true,
+      base: activeBase,
       roles: [{ ...betaRole, origin: 'substituído', globalRole: role }],
     })
   })

@@ -19,7 +19,8 @@ import { listModels } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPresetStore, createProjectPlaybookStore, defaultPlaybook, isPresetId, presetNameError } from './playbook-store.js'
 import { ensurePlaybookExcluded } from './git-exclude.js'
-import { applyProjectOperations, diffProjectPlaybook } from './project-operations.js'
+import { applyProjectOperationsOver, diffProjectPlaybook } from './project-operations.js'
+import type { ProjectOperations } from './project-operations.js'
 import { createRecentProjectsStore } from './recent-projects.js'
 
 const contextInput = z.discriminatedUnion('mode', [
@@ -85,15 +86,72 @@ export function createApp(dependencies: AppDependencies) {
     if (context.mode === 'project') return createProjectPlaybookStore(context.projectPath)
   }
 
+  /**
+   * A change to the library that is about to be committed. Base resolution sees the library
+   * as it will be after the change.
+   */
+  type PresetChange = {
+    /** A preset whose roles are about to be written. */
+    preset?: Preset
+    /** The id about to become the preset ativo. */
+    activeId?: string
+    /** A preset about to be deleted. */
+    removedId?: string
+  }
+
+  type ResolvedBase = { preset: Preset; usesActive: boolean; chosenPresetId?: string }
+
+  /**
+   * The preset a project's operations are applied over: the chosen preset when it exists,
+   * otherwise the preset ativo. Undefined while the library is empty.
+   */
+  async function resolveBase(chosenId: string | undefined, change: PresetChange = {}):
+    Promise<ResolvedBase | PlaybookError | undefined> {
+    const load = async (id: string) => {
+      if (id === change.removedId) return undefined
+      return change.preset?.id === id ? change.preset : await presets.load(id)
+    }
+    if (chosenId !== undefined) {
+      const chosen = await load(chosenId)
+      if (chosen && 'error' in chosen) return chosen
+      if (chosen) return { preset: chosen, usesActive: false, chosenPresetId: chosenId }
+    }
+    let activeId = change.activeId
+    if (activeId === undefined) {
+      const library = await presets.library()
+      if ('error' in library) return library
+      activeId = library.activeId
+    }
+    const active = activeId === undefined ? undefined : await load(activeId)
+    if (!active || 'error' in active) return active
+    return { preset: active, usesActive: true, chosenPresetId: chosenId }
+  }
+
+  function describeProject(base: ResolvedBase, operations: ProjectOperations): ProjectPlaybook {
+    const { preset, usesActive, chosenPresetId } = base
+    const { roles, detachedOperations } = applyProjectOperationsOver(preset.roles, operations)
+    const playbook: ProjectPlaybook = { hasGlobal: true, base: { id: preset.id, name: preset.name, usesActive }, roles }
+    if (chosenPresetId !== undefined) playbook.chosenPresetId = chosenPresetId
+    if (chosenPresetId !== undefined && usesActive) {
+      playbook.warning = {
+        code: 'chosen_preset_missing',
+        presetId: chosenPresetId,
+        message: `O preset escolhido para este projeto foi apagado. O projeto está usando o preset ativo (${preset.name}).`,
+      }
+    }
+    if (detachedOperations.length) playbook.detachedOperations = detachedOperations
+    return playbook
+  }
+
   async function loadProject(): Promise<ProjectPlaybook | PlaybookError | undefined> {
     const project = await getProjectStore()
     if (!project) return
-    const active = await presets.loadActive()
-    if (!active) return { hasGlobal: false, roles: applyProjectOperations(defaultPlaybook(), []) }
-    if ('error' in active) return active
+    const base = await resolveBase(await project.loadChoice())
+    if (!base) return { hasGlobal: false, roles: applyProjectOperationsOver(defaultPlaybook(), []).roles }
+    if ('error' in base) return base
     const operations = await project.load()
     if (!Array.isArray(operations)) return operations
-    return { hasGlobal: true, roles: applyProjectOperations(active.roles, operations) }
+    return describeProject(base, operations)
   }
 
   function detectAgents() {
@@ -124,28 +182,62 @@ export function createApp(dependencies: AppDependencies) {
     return saving
   }
 
-  /**
-   * Regenerates the global markdown (and the current project's markdown) from the roles
-   * that are about to become the preset ativo, then runs the commit that makes them so.
-   */
-  async function commitActive(roles: Playbook, commit: () => Promise<void>) {
-    const project = await getProjectStore()
-    const refreshProject = project && await project.exists()
-    const operations = refreshProject ? await project.load() : []
-    if (!Array.isArray(operations)) return operations
-    const markdown = await renderMarkdown(roles)
-    const projectMarkdown = refreshProject
-      ? await renderMarkdown(applyProjectOperations(roles, operations).filter(({ origin }) => origin !== 'desativado'))
-      : undefined
+  function projectMarkdown(playbook: ProjectPlaybook) {
+    return renderMarkdown(playbook.roles.filter(({ origin }) => origin !== 'desativado'))
+  }
 
-    const save = () => presets.saveMarkdown(markdown, commit)
-    if (project && projectMarkdown !== undefined) await project.saveMarkdown(projectMarkdown, save)
-    else await save()
-    return operations
+  /**
+   * Regenerates the markdown affected by a library change, then runs the commit that makes it:
+   * the global markdown when the preset ativo changes, and the open project's markdown when its
+   * base preset (chosen, or the ativo) changes. Markdown is restored if the commit fails.
+   */
+  async function commitPresetChange(change: PresetChange, commit: () => Promise<void>): Promise<PlaybookError | undefined> {
+    let activeChanges = change.activeId !== undefined
+    if (!activeChanges && change.preset) {
+      const library = await presets.library()
+      if ('error' in library) return library
+      activeChanges = change.preset.id === library.activeId
+    }
+    let globalMarkdown: string | undefined
+    if (activeChanges) {
+      const active = await resolveBase(undefined, change)
+      if (active && 'error' in active) return active
+      if (active) globalMarkdown = await renderMarkdown(active.preset.roles)
+    }
+
+    const project = await getProjectStore()
+    let markdownForProject: string | undefined
+    if (project && await project.exists()) {
+      const chosenId = await project.loadChoice()
+      const base = await resolveBase(chosenId, change)
+      if (base && 'error' in base) return base
+      const affected = base !== undefined && (
+        base.preset.id === change.preset?.id
+        || (base.usesActive && change.activeId !== undefined)
+        || (chosenId !== undefined && chosenId === change.removedId))
+      if (affected) {
+        const operations = await project.load()
+        if (!Array.isArray(operations)) return operations
+        markdownForProject = await projectMarkdown(describeProject(base, operations))
+      }
+    }
+
+    let save = commit
+    if (globalMarkdown !== undefined) {
+      const markdown = globalMarkdown
+      const inner = save
+      save = () => presets.saveMarkdown(markdown, inner)
+    }
+    if (project && markdownForProject !== undefined) {
+      const markdown = markdownForProject
+      const inner = save
+      save = () => project.saveMarkdown(markdown, inner)
+    }
+    await save()
   }
 
   async function createFirstPreset(preset: Preset) {
-    return commitActive(preset.roles, async () => {
+    return commitPresetChange({ preset, activeId: preset.id }, async () => {
       await presets.writePreset(preset)
       await presets.writeActive(preset.id)
     })
@@ -155,7 +247,8 @@ export function createApp(dependencies: AppDependencies) {
   async function saveGlobal(roles: Playbook) {
     const active = await presets.loadActive()
     if (active && !('error' in active)) {
-      return commitActive(roles, () => presets.writePreset({ ...active, roles }))
+      const preset = { ...active, roles }
+      return commitPresetChange({ preset }, () => presets.writePreset(preset))
     }
     if (active && active.error !== 'invalid_playbook_file') return active
     // An empty library, or an unreadable legacy file, which the first save replaces as before.
@@ -234,8 +327,8 @@ export function createApp(dependencies: AppDependencies) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
     return saveInOrder(async () => {
-      const saved = await saveGlobal(result.data)
-      return Array.isArray(saved) ? c.json(result.data) : c.json(saved, 500)
+      const error = await saveGlobal(result.data)
+      return error ? c.json(error, 500) : c.json(result.data)
     })
   })
 
@@ -248,19 +341,65 @@ export function createApp(dependencies: AppDependencies) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
     return saveInOrder(async () => {
-      const active = await presets.loadActive()
-      if (!active) {
-        const saved = await saveGlobal(result.data)
-        if (!Array.isArray(saved)) return c.json(saved, 500)
-        return c.json({ hasGlobal: true, roles: applyProjectOperations(result.data, saved), createdGlobal: true } satisfies ProjectPlaybookSave)
+      const base = await resolveBase(await project.loadChoice())
+      if (!base) {
+        const error = await saveGlobal(result.data)
+        if (error) return c.json(error, 500)
+        const created = await loadProject()
+        if (!created || 'error' in created) return c.json(created ?? { error: 'project_not_found' }, 500)
+        return c.json({ ...created, createdGlobal: true } satisfies ProjectPlaybookSave)
       }
-      if ('error' in active) return c.json(active, 500)
-      const global = active.roles
-      const operations = diffProjectPlaybook(global, result.data)
-      const roles = applyProjectOperations(global, operations)
-      const enabled = roles.filter(({ origin }) => origin !== 'desativado')
-      await project.save(operations, await renderMarkdown(enabled))
-      return c.json({ hasGlobal: true, roles } satisfies ProjectPlaybookSave)
+      if ('error' in base) return c.json(base, 500)
+      // Operations are rewritten against the current base: detached ones are settled here.
+      const operations = diffProjectPlaybook(base.preset.roles, result.data)
+      const playbook = describeProject(base, operations)
+      await project.save(operations, await projectMarkdown(playbook))
+      return c.json(playbook satisfies ProjectPlaybookSave)
+    })
+  })
+
+  app.get('/api/playbook/project/preset', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await loadProject()
+    if (!result) return c.json({ error: 'project_not_found' }, 404)
+    if ('error' in result) return c.json(result, 500)
+    const { chosenPresetId, base, warning } = result
+    return c.json({ presetId: chosenPresetId ?? null, base, warning })
+  })
+
+  app.put('/api/playbook/project/preset', async (c) => {
+    const project = await getProjectStore()
+    if (!project) return c.json({ error: 'project_not_found' }, 404)
+    const input: { id?: unknown } | null = await c.req.json().catch(() => null)
+    return saveInOrder(async () => {
+      const preset = typeof input?.id === 'string' ? await findPreset(input.id) : undefined
+      if (!preset) return presetError(c, presetNotFound)
+      if ('error' in preset) return c.json(preset, 500)
+      const operations = await project.load()
+      if (!Array.isArray(operations)) return c.json(operations, 500)
+      const playbook = describeProject({ preset, usesActive: false, chosenPresetId: preset.id }, operations)
+      await project.saveMarkdown(await projectMarkdown(playbook), () => project.saveChoice(preset.id))
+      return c.json(playbook)
+    })
+  })
+
+  app.delete('/api/playbook/project/preset', async (c) => {
+    const project = await getProjectStore()
+    if (!project) return c.json({ error: 'project_not_found' }, 404)
+    return saveInOrder(async () => {
+      const base = await resolveBase(undefined)
+      if (base && 'error' in base) return c.json(base, 500)
+      const operations = await project.load()
+      if (!Array.isArray(operations)) return c.json(operations, 500)
+      if (!base) {
+        await project.saveChoice(undefined)
+        return c.json({ hasGlobal: false, roles: applyProjectOperationsOver(defaultPlaybook(), []).roles } satisfies ProjectPlaybook)
+      }
+      const playbook = describeProject(base, operations)
+      if (await project.exists()) {
+        await project.saveMarkdown(await projectMarkdown(playbook), () => project.saveChoice(undefined))
+      }
+      return c.json(playbook)
     })
   })
 
@@ -305,8 +444,8 @@ export function createApp(dependencies: AppDependencies) {
       }
       const preset = presets.create(input?.name as string, roles)
       if (library.presets.length === 0) {
-        const created = await createFirstPreset(preset)
-        if (!Array.isArray(created)) return c.json(created, 500)
+        const error = await createFirstPreset(preset)
+        if (error) return c.json(error, 500)
       } else {
         await presets.writePreset(preset)
       }
@@ -340,15 +479,9 @@ export function createApp(dependencies: AppDependencies) {
       const preset = await findPreset(c.req.param('id'))
       if (!preset) return presetError(c, presetNotFound)
       if ('error' in preset) return c.json(preset, 500)
-      const library = await presets.library()
-      if ('error' in library) return c.json(library, 500)
       const updated = { ...preset, roles: result.data }
-      if (library.activeId === preset.id) {
-        const saved = await commitActive(updated.roles, () => presets.writePreset(updated))
-        if (!Array.isArray(saved)) return c.json(saved, 500)
-      } else {
-        await presets.writePreset(updated)
-      }
+      const error = await commitPresetChange({ preset: updated }, () => presets.writePreset(updated))
+      if (error) return c.json(error, 500)
       return c.json(updated.roles)
     })
   })
@@ -362,7 +495,8 @@ export function createApp(dependencies: AppDependencies) {
       if (library.activeId === id) {
         return presetError(c, { error: 'active_preset_delete', message: 'O preset ativo não pode ser apagado. Ative outro preset antes.' })
       }
-      await presets.remove(id)
+      const error = await commitPresetChange({ removedId: id }, () => presets.remove(id))
+      if (error) return c.json(error, 500)
       return c.body(null, 204)
     })
   })
@@ -373,8 +507,8 @@ export function createApp(dependencies: AppDependencies) {
       const preset = typeof input?.id === 'string' ? await findPreset(input.id) : undefined
       if (!preset) return presetError(c, presetNotFound)
       if ('error' in preset) return c.json(preset, 500)
-      const saved = await commitActive(preset.roles, () => presets.writeActive(preset.id))
-      if (!Array.isArray(saved)) return c.json(saved, 500)
+      const error = await commitPresetChange({ activeId: preset.id }, () => presets.writeActive(preset.id))
+      if (error) return c.json(error, 500)
       const library = await presets.library()
       return 'error' in library ? c.json(library, 500) : c.json(library)
     })

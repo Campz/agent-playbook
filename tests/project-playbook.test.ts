@@ -18,6 +18,7 @@ describe('playbook do projeto', () => {
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
   const projectYaml = () => join(repo, '.playbook', 'playbook.yaml')
   const projectMarkdown = () => join(repo, '.playbook', 'playbook.md')
+  const activeBase = { id: expect.any(String), name: 'Meu playbook', usesActive: true }
 
   const runCommand: CommandRunner = async (command, args, cwd) => {
     if (command === 'git') {
@@ -53,6 +54,7 @@ describe('playbook do projeto', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       hasGlobal: true,
+      base: activeBase,
       roles: [{ ...review, origin: 'herdado' }, { ...design, origin: 'herdado' }],
     })
     await expect(readFile(projectMarkdown())).rejects.toMatchObject({ code: 'ENOENT' })
@@ -75,6 +77,7 @@ describe('playbook do projeto', () => {
     expect(read.status).toBe(200)
     expect(await read.json()).toEqual({
       hasGlobal: true,
+      base: activeBase,
       roles: [
         { ...projectReview, origin: 'substituído', globalRole: globalReview },
         { ...design, origin: 'desativado' },
@@ -90,6 +93,7 @@ describe('playbook do projeto', () => {
     expect(reverted.status).toBe(200)
     expect(await reverted.json()).toEqual({
       hasGlobal: true,
+      base: activeBase,
       roles: [{ ...globalReview, origin: 'herdado' }, { ...design, origin: 'herdado' }],
     })
     await expect(readFile(projectYaml())).rejects.toMatchObject({ code: 'ENOENT' })
@@ -111,7 +115,7 @@ describe('playbook do projeto', () => {
     const response = await save('project', [review])
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      createdGlobal: true, hasGlobal: true, roles: [{ ...review, origin: 'herdado' }],
+      createdGlobal: true, hasGlobal: true, base: activeBase, roles: [{ ...review, origin: 'herdado' }],
     })
     const globalDir = join(home, '.config', 'playbook-generator')
     const { id } = JSON.parse(await readFile(join(globalDir, 'presets', 'active.json'), 'utf8'))
@@ -132,6 +136,7 @@ describe('playbook do projeto', () => {
 
     expect(await (await app.request('/api/playbook/project')).json()).toEqual({
       hasGlobal: true,
+      base: activeBase,
       roles: [
         { ...projectReview, origin: 'substituído', globalRole: nextReview },
         { ...nextDesign, origin: 'herdado' },

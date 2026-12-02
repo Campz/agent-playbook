@@ -5,6 +5,7 @@ import type { Models } from '../src/models.js'
 import type { Playbook, PlaybookError, PlaybookIssue, Role } from '../src/playbook.js'
 import { invalidAssignmentReason } from '../src/playbook-validation.js'
 import { sameRole } from '../src/project-playbook.js'
+import type { PresetLibrary } from '../src/presets.js'
 import type { EffectiveRole, ProjectPlaybook, ProjectPlaybookSave } from '../src/project-playbook.js'
 import { strings } from './strings.js'
 
@@ -12,15 +13,17 @@ type DraftRole = Omit<Role, 'assignment'> & { assignment?: Partial<NonNullable<R
 type Inventory = { agents: DetectedAgent[]; models: Models }
 type RoleOrigin = EffectiveRole['origin']
 type RoleDraft = { role: DraftRole; globalRole?: Role; origin?: RoleOrigin }
-type Draft = { roles: RoleDraft[]; hasGlobal?: boolean }
+type ProjectMeta = Omit<ProjectPlaybook, 'roles' | 'hasGlobal'>
+type Draft = { roles: RoleDraft[]; hasGlobal?: boolean; project?: ProjectMeta }
 
 function globalDraft(playbook: Playbook): Draft {
   return { roles: playbook.map((role) => ({ role })) }
 }
 
-function projectDraft({ hasGlobal, roles }: ProjectPlaybook): Draft {
+function projectDraft({ hasGlobal, roles, ...project }: ProjectPlaybook): Draft {
   return {
     hasGlobal,
+    project,
     roles: roles.map((entry): RoleDraft => {
       const { id, name, whenToUse, assignment, origin } = entry
       const role = { id, name, whenToUse, assignment }
@@ -94,6 +97,90 @@ function MarkdownPreview({ roles, active }: { roles: DraftRole[]; active: boolea
       {result && 'error' in result && <p role="alert">{strings.markdownPreviewError}</p>}
       {result && 'markdown' in result && <pre tabIndex={0} lang="en">{result.markdown}</pre>}
     </section>
+  )
+}
+
+const missingPreset = '__apagado__'
+
+function ProjectPresetPicker({ project, disabled, dirty, onChanged }: {
+  project: ProjectMeta
+  disabled: boolean
+  dirty: boolean
+  onChanged: (playbook: ProjectPlaybook) => void
+}) {
+  const [library, setLibrary] = useState<PresetLibrary | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [changeError, setChangeError] = useState(false)
+  const { base, chosenPresetId, warning, detachedOperations } = project
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      const response = await fetch('/api/presets', { signal: controller.signal })
+      if (!response.ok) throw new Error(strings.projectPreset.loadError)
+      const body: PresetLibrary = await response.json()
+      if (!controller.signal.aborted) setLibrary(body)
+    }
+    void load().catch(() => {
+      if (!controller.signal.aborted) setLoadError(true)
+    })
+    return () => controller.abort()
+  }, [base?.id, chosenPresetId])
+
+  const activeName = library?.presets.find(({ id }) => id === library.activeId)?.name
+  const value = warning ? missingPreset : chosenPresetId ?? ''
+
+  async function change(next: string) {
+    if (next === value || next === missingPreset) return
+    if (dirty && !window.confirm(strings.projectPreset.confirmDiscard)) return
+    setChanging(true)
+    setChangeError(false)
+    try {
+      const response = await fetch('/api/playbook/project/preset', next
+        ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: next }) }
+        : { method: 'DELETE' })
+      if (!response.ok) throw new Error(strings.projectPreset.changeError)
+      onChanged(await response.json())
+    } catch {
+      setChangeError(true)
+    } finally {
+      setChanging(false)
+    }
+  }
+
+  return (
+    <div className="project-preset">
+      <label>
+        {strings.projectPreset.label}
+        <select value={value} disabled={disabled || changing || !library} onChange={(event) => void change(event.target.value)}>
+          <option value="">{activeName ? strings.projectPreset.useActive(activeName) : strings.projectPreset.useActiveUnknown}</option>
+          {warning && <option value={missingPreset} disabled>{strings.projectPreset.deleted}</option>}
+          {library?.presets.map(({ id, name, invalid }) => (
+            <option key={id} value={id} disabled={invalid}>{invalid ? `${name} (${strings.presets.invalid})` : name}</option>
+          ))}
+        </select>
+      </label>
+      <p>{strings.projectPreset.hint}</p>
+      {warning && <p role="alert" className="assignment-warning">{warning.message}</p>}
+      {loadError && <p role="alert">{strings.projectPreset.loadError}</p>}
+      {changeError && <p role="alert">{strings.projectPreset.changeError}</p>}
+      {base && detachedOperations && detachedOperations.length > 0 && (
+        <div className="detached-operations" role="note">
+          <p>{strings.projectPreset.detachedTitle(base.name)}</p>
+          <ul>
+            {detachedOperations.map((operation) => (
+              <li key={operation.id}>
+                {operation.op === 'substitute'
+                  ? strings.projectPreset.detachedSubstitute(operation.name)
+                  : strings.projectPreset.detachedDisable(operation.id)}
+              </li>
+            ))}
+          </ul>
+          <p>{strings.projectPreset.detachedHint}</p>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -199,7 +286,7 @@ export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scop
   note?: string
   onSaved?: () => void
 }) {
-  const heading = title ?? (scope === 'project' ? strings.playbookProject : strings.playbookGlobal)
+  const heading = title ?? (scope === 'project' ? strings.playbookProject : strings.activePreset)
   const [draft, setDraft] = useState<Draft | null>(null)
   const activeRoles = useMemo(() => draft?.roles.filter(({ origin }) => origin !== 'desativado').map(({ role }) => role), [draft])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -208,6 +295,7 @@ export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scop
   const [inventoryError, setInventoryError] = useState(false)
   const [issues, setIssues] = useState<PlaybookIssue[]>([])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | EditorScope>('idle')
+  const [dirty, setDirty] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -252,6 +340,7 @@ export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scop
 
   function update(roles: RoleDraft[]) {
     setDraft((current) => current && { ...current, roles })
+    setDirty(true)
     setIssues([])
     setSaveError(null)
     setSaveStatus('idle')
@@ -279,9 +368,11 @@ export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scop
       if (scope === 'project') {
         const saved: ProjectPlaybookSave = await response.json()
         setDraft(projectDraft(saved))
+        setDirty(false)
         setSaveStatus(saved.createdGlobal ? 'global' : 'project')
       } else {
         setDraft(globalDraft(await response.json()))
+        setDirty(false)
         setSaveStatus(scope)
       }
       onSaved?.()
@@ -296,6 +387,20 @@ export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scop
       <h2 id="playbook-editor-title">{heading}</h2>
       {note && <p>{note}</p>}
       {draft?.hasGlobal === false && <p>{strings.firstProjectSave}</p>}
+      {draft?.project?.base && (
+        <ProjectPresetPicker
+          project={draft.project}
+          disabled={saveStatus === 'saving'}
+          dirty={dirty}
+          onChanged={(playbook) => {
+            setDraft(projectDraft(playbook))
+            setDirty(false)
+            setIssues([])
+            setSaveError(null)
+            setSaveStatus('idle')
+          }}
+        />
+      )}
       {loadError && <p role="alert">{loadError}</p>}
       {!draft && !loadError && <p role="status">{strings.loadingPlaybook}</p>}
       {draft && inventoryError && <p role="alert">{strings.assignmentOptionsError}</p>}

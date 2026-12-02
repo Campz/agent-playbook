@@ -23,3 +23,21 @@ A detecção mostra os modelos curados de cada agente instalado, mesmo se estive
 - `GET /api/models` lista os modelos por agente instalado, cada um com `id` e `efforts`.
 
 Na primeira vez, depois da detecção, **Continuar** abre o editor com os papéis padrão sem atribuição. Nada é salvo até o desenvolvedor salvar o playbook.
+
+## Preset do projeto
+
+No modo projeto, o editor do playbook do projeto tem o seletor **Preset do projeto**. Sem escolha (**Usar o preset ativo**), o projeto usa o preset ativo e acompanha as trocas do ativo. A escolha fica em `.playbook/preset.json` (`{ "id": "<id do preset>" }`); os ajustes do projeto continuam em `.playbook/playbook.yaml` e o resultado em `.playbook/playbook.md`.
+
+Trocar o preset do projeto recalcula o playbook efetivo e regenera `.playbook/playbook.md`. Os ajustes já salvos são mantidos como estão no arquivo, e cada um é aplicado sobre a nova base:
+
+- um ajuste cujo papel existe na nova base continua valendo (substituído ou desativado);
+- uma substituição cujo papel não existe na nova base aparece como papel adicionado;
+- uma desativação cujo papel não existe na nova base é ignorada.
+
+O editor lista esses ajustes sem papel correspondente. Voltar ao preset anterior restaura as marcações originais. Salvar o playbook do projeto regrava os ajustes sobre a base atual (a substituição vira uma adição e a desativação ignorada é descartada).
+
+Editar ou salvar um preset, ou trocar o preset ativo, regenera o Markdown do projeto aberto quando ele usa esse preset, diretamente ou pelo ativo. Se o preset escolhido for apagado, o projeto volta a usar o preset ativo e o editor mostra um aviso até que outro preset seja escolhido ou a escolha seja limpa.
+
+- `GET /api/playbook/project/preset` retorna `{ presetId, base, warning }`; `presetId` é `null` sem escolha.
+- `PUT /api/playbook/project/preset` com `{ "id": "<id>" }` escolhe o preset; `DELETE` limpa a escolha. Ambos retornam o playbook do projeto.
+- `GET /api/playbook/project` inclui `base` (`id`, `name`, `usesActive`), `chosenPresetId`, `warning` e `detachedOperations` quando houver.

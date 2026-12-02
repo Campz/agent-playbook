@@ -239,6 +239,7 @@ describe('biblioteca de presets', () => {
     const project = await (await app.request('/api/playbook/project')).json()
     expect(project).toEqual({
       hasGlobal: true,
+      base: { id: second.id, name: 'Cliente X', usesActive: true },
       roles: [
         { ...review, origin: 'herdado' },
         { ...design, origin: 'herdado' },

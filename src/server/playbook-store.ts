@@ -242,10 +242,32 @@ export function createPresetStore(home: string) {
   }
 }
 
+/**
+ * The project's data in <project>/.playbook/:
+ *   playbook.yaml  the project's operations over its base preset (absent when there are none)
+ *   preset.json  { "id": "<id do preset escolhido>" }, absent when the project uses the preset ativo
+ *   playbook.md  the generated markdown of the playbook do projeto
+ */
 export function createProjectPlaybookStore(projectPath: string) {
   const directory = join(projectPath, '.playbook')
   const files = createPlaybookFiles(directory)
+  const choiceTarget = join(directory, 'preset.json')
   return {
+    /** The chosen preset id, or undefined when the project uses the preset ativo. */
+    async loadChoice(): Promise<string | undefined> {
+      const contents = await readFile(choiceTarget, 'utf8').catch(whenMissing)
+      try {
+        const value: unknown = contents === undefined ? undefined : JSON.parse(contents)
+        const id = (value as { id?: unknown } | undefined)?.id
+        return typeof id === 'string' && isPresetId(id) ? id : undefined
+      } catch {
+        return undefined
+      }
+    },
+    async saveChoice(id: string | undefined) {
+      if (id === undefined) await rm(choiceTarget, { force: true })
+      else await writeAtomic(choiceTarget, JSON.stringify({ id }, null, 2) + '\n')
+    },
     async exists() {
       return (await stat(directory).catch(whenMissing))?.isDirectory() ?? false
     },

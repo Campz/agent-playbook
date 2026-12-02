@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { roleSchema } from '../playbook.js'
 import type { Playbook } from '../playbook.js'
 import { sameRole } from '../project-playbook.js'
-import type { EffectiveRole } from '../project-playbook.js'
+import type { DetachedOperation, EffectiveRole } from '../project-playbook.js'
 
 const operationId = z.string().refine((id) => id.trim().length > 0, 'O identificador do papel não pode ficar vazio.')
 
@@ -39,7 +39,17 @@ export function diffProjectPlaybook(global: Playbook, draft: Playbook): ProjectO
   return operations
 }
 
+/**
+ * Applies the project's operations over the base preset. Operations are kept as written even
+ * when the base changes; one whose papel id is not in the base is applied this way:
+ * a substitute becomes an adicionado role, a disable is ignored, and both are reported.
+ * The next save of the project playbook rewrites the operations against the current base.
+ */
 export function applyProjectOperations(global: Playbook, operations: ProjectOperations): EffectiveRole[] {
+  return applyProjectOperationsOver(global, operations).roles
+}
+
+export function applyProjectOperationsOver(global: Playbook, operations: ProjectOperations) {
   const remaining = new Map(operations.map((operation) => [operation.id, operation]))
   const roles = global.map((globalRole): EffectiveRole => {
     const operation = remaining.get(globalRole.id)
@@ -48,8 +58,16 @@ export function applyProjectOperations(global: Playbook, operations: ProjectOper
     if (operation.op === 'disable') return { ...globalRole, origin: 'desativado' }
     return { ...operation.role, origin: 'substituído', globalRole }
   })
+  const detachedOperations: DetachedOperation[] = []
   for (const operation of remaining.values()) {
-    if (operation.op === 'add') roles.push({ ...operation.role, origin: 'adicionado' })
+    if (operation.op === 'disable') {
+      detachedOperations.push({ op: 'disable', id: operation.id, effect: 'ignorado' })
+      continue
+    }
+    roles.push({ ...operation.role, origin: 'adicionado' })
+    if (operation.op === 'substitute') {
+      detachedOperations.push({ op: 'substitute', id: operation.id, name: operation.role.name, effect: 'adicionado' })
+    }
   }
-  return roles
+  return { roles, detachedOperations }
 }

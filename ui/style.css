@@ -346,3 +346,35 @@ dd {
   font: inherit;
   min-inline-size: 0;
 }
+
+.project-preset {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.project-preset label {
+  display: grid;
+  gap: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.project-preset select {
+  font: inherit;
+  max-width: 100%;
+}
+
+.project-preset p {
+  margin: 0;
+}
+
+.detached-operations {
+  border-inline-start: 3px solid light-dark(#9a3412, #fdba74);
+  padding-inline-start: 0.75rem;
+}
+
+.detached-operations ul {
+  margin: 0.25rem 0;
+}

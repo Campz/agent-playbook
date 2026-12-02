@@ -222,7 +222,7 @@ function App() {
         <label className="recent-projects">
           {strings.recentProjects}
           <select value={selectedPath} disabled={switching} onChange={(event) => void switchContext(event.target.value)}>
-            <option value="">{strings.playbookGlobal}</option>
+            <option value="">{strings.contextPresets}</option>
             {selectedPath && !recent.some(({ path }) => path === selectedPath) && (
               <option value={selectedPath}>{selectedPath}</option>
             )}
