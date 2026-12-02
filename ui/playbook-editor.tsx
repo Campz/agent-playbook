@@ -18,24 +18,16 @@ function globalDraft(playbook: Playbook): Draft {
   return { roles: playbook.map((role) => ({ role })) }
 }
 
-function projectDraft({ hasGlobal, roles }: ProjectPlaybook, preset?: Playbook): Draft {
-  const rows = roles.map((entry): RoleDraft => {
-    const { id, name, whenToUse, assignment, origin } = entry
-    const role = { id, name, whenToUse, assignment }
-    const globalRole = origin === 'substituído' ? entry.globalRole : role
-    return { role, origin, globalRole: hasGlobal && origin !== 'adicionado' ? globalRole : undefined }
-  })
-  if (!preset) return { hasGlobal, roles: rows }
-  if (!hasGlobal) return { hasGlobal, roles: preset.map((role) => ({ role, origin: 'herdado' })) }
-
-  const globalRoles = new Map(rows.flatMap(({ globalRole }) => globalRole ? [[globalRole.id, globalRole]] : []))
-  const presetRows = preset.map((role): RoleDraft => {
-    const globalRole = globalRoles.get(role.id)
-    globalRoles.delete(role.id)
-    return { role, globalRole, origin: globalRole ? inheritedOrigin(role, globalRole) : 'adicionado' }
-  })
-  for (const role of globalRoles.values()) presetRows.push({ role, globalRole: role, origin: 'desativado' })
-  return { hasGlobal, roles: presetRows }
+function projectDraft({ hasGlobal, roles }: ProjectPlaybook): Draft {
+  return {
+    hasGlobal,
+    roles: roles.map((entry): RoleDraft => {
+      const { id, name, whenToUse, assignment, origin } = entry
+      const role = { id, name, whenToUse, assignment }
+      const globalRole = origin === 'substituído' ? entry.globalRole : role
+      return { role, origin, globalRole: hasGlobal && origin !== 'adicionado' ? globalRole : undefined }
+    }),
+  }
 }
 
 function inheritedOrigin(role: DraftRole, globalRole: Role): RoleOrigin {
@@ -196,15 +188,13 @@ function RoleCard({ role, origin, position, inventory, removeLabel, onChange, on
   )
 }
 
-export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
+export function PlaybookEditor({ active, scope }: {
   active: boolean
   scope: 'global' | 'project'
-  initialPlaybook?: Playbook
-  basedOn?: string
 }) {
   const endpoint = `/api/playbook/${scope}`
   const title = scope === 'project' ? strings.playbookProject : strings.playbookGlobal
-  const [draft, setDraft] = useState<Draft | null>(() => scope === 'global' && initialPlaybook ? globalDraft(initialPlaybook) : null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   const activeRoles = useMemo(() => draft?.roles.filter(({ origin }) => origin !== 'desativado').map(({ role }) => role), [draft])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -212,10 +202,8 @@ export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
   const [inventoryError, setInventoryError] = useState(false)
   const [issues, setIssues] = useState<PlaybookIssue[]>([])
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'global' | 'project'>('idle')
-  const [draftSaved, setDraftSaved] = useState(false)
 
   useEffect(() => {
-    if (scope === 'global' && initialPlaybook) return
     const controller = new AbortController()
     async function load() {
       const response = await fetch(endpoint, { signal: controller.signal })
@@ -226,15 +214,13 @@ export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
         setIssues(body?.issues ?? [])
         return
       }
-      setDraft(scope === 'project'
-        ? projectDraft(await response.json(), initialPlaybook)
-        : globalDraft(await response.json()))
+      setDraft(scope === 'project' ? projectDraft(await response.json()) : globalDraft(await response.json()))
     }
     void load().catch(() => {
       if (!controller.signal.aborted) setLoadError(strings.playbookLoadError[scope])
     })
     return () => controller.abort()
-  }, [endpoint, initialPlaybook, scope])
+  }, [endpoint, scope])
 
   useEffect(() => {
     if (!active) return
@@ -284,7 +270,6 @@ export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
         setSaveStatus('idle')
         return
       }
-      setDraftSaved(true)
       if (scope === 'project') {
         const saved: ProjectPlaybookSave = await response.json()
         setDraft(projectDraft(saved))
@@ -302,7 +287,6 @@ export function PlaybookEditor({ active, scope, initialPlaybook, basedOn }: {
   return (
     <section className="playbook-editor" aria-labelledby="playbook-editor-title" hidden={!active}>
       <h2 id="playbook-editor-title">{title}</h2>
-      {basedOn && !draftSaved && draft && <p className="playbook-based-on">{basedOn}</p>}
       {draft?.hasGlobal === false && <p>{strings.firstProjectSave}</p>}
       {loadError && <p role="alert">{loadError}</p>}
       {!draft && !loadError && <p role="status">{strings.loadingPlaybook}</p>}

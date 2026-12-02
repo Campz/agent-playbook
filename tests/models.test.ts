@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,82 +47,80 @@ describe('catálogo pela API', () => {
     return (await response.json()).agents
   }
 
-  function classify(agentId: string, modelId: string, costTier = 'free', capabilityTier: unknown = 5) {
-    return app.request('/api/classifications', {
+  function savePlaybook(playbook: unknown) {
+    return app.request('/api/playbook/global', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId, modelId, costTier, capabilityTier }),
+      body: JSON.stringify(playbook),
     })
   }
 
-  it('mescla catálogo e listagem ao vivo, com esforços e sem duplicatas', async () => {
+  async function validation() {
+    const response = await app.request('/api/playbook/global/validation')
+    expect(response.status).toBe(200)
+    return response.json()
+  }
+
+  it('mescla catálogo e listagem ao vivo, com esforços, sem faixas e sem duplicatas', async () => {
     const [claude, codex, openCode] = await inventory()
-    expect(claude.models).toContainEqual(expect.objectContaining({
-      id: 'claude-haiku-5-5', classification: 'curated', efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-    }))
+    expect(claude.models).toContainEqual({ id: 'claude-haiku-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })
     expect(codex.models).toEqual(expect.arrayContaining([
-      { id: 'gpt-6.2-sol', costTier: 'medium', capabilityTier: 4, efforts: ['low'], classification: 'curated' },
-      expect.objectContaining({ id: 'gpt-6-luna', classification: 'curated' }),
-      { id: 'codex-live', costTier: null, capabilityTier: null, efforts: ['medium', 'xhigh'], classification: 'unclassified' },
+      { id: 'gpt-6.2-sol', efforts: ['low'] },
+      { id: 'gpt-6-luna', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+      { id: 'codex-live', efforts: ['medium', 'xhigh'] },
     ]))
     expect(codex.models.map(({ id }) => id)).not.toContain('codex-hidden')
-    expect(openCode.models.filter(({ classification }) => classification === 'unclassified')).toEqual([
-      { id: 'provider/modelo-novo', costTier: null, capabilityTier: null, efforts: [], classification: 'unclassified' },
+    expect(openCode.models).toEqual([
+      { id: 'opencode/deepseek-v4.1-flash-free', efforts: [] },
+      { id: 'opencode/flint-40b-free', efforts: [] },
+      { id: 'opencode/mimo-v2.6-flash-free', efforts: [] },
+      { id: 'provider/modelo-novo', efforts: [] },
     ])
-    expect(openCode.models.filter(({ id }) => id === 'opencode/flint-40b-free')).toHaveLength(1)
-  })
-
-  it('preserva a classificação em outra instância com o mesmo home e outro cwd', async () => {
-    const response = await classify('opencode', 'provider/modelo-novo')
-    expect(response.status).toBe(200)
-    const expected = {
-      id: 'provider/modelo-novo', costTier: 'free', capabilityTier: 5, efforts: [], classification: 'developer',
+    for (const { models } of [claude, codex, openCode]) {
+      for (const model of models) expect(Object.keys(model).sort()).toEqual(['efforts', 'id'])
     }
-    expect(await response.json()).toEqual(expected)
-
-    const cwd = join(home, 'outro-projeto')
-    await mkdir(cwd)
-    const nextApp = createApp({ home, cwd, runCommand })
-    const openCode = (await inventory(nextApp)).find(({ id }) => id === 'opencode')
-    expect(openCode?.models.find(({ id }) => id === expected.id)).toEqual(expected)
-    expect(openCode?.models.some(({ classification }) => classification === 'unclassified')).toBe(false)
   })
 
-  it.each([['low', 2], ['medium', 3], ['high', 4]])(
-    'converte a capacidade legada %s para %i ao ler uma classificação salva',
-    async (legacyTier, capabilityTier) => {
-      const agentId = 'opencode'
-      const modelId = 'provider/modelo-novo'
-      const directory = join(home, '.config', 'playbook-generator', 'model-classifications')
-      const key = createHash('sha256').update(JSON.stringify([agentId, modelId])).digest('hex')
-      await mkdir(directory, { recursive: true })
-      await writeFile(join(directory, `${key}.json`), JSON.stringify({
-        agentId, modelId, costTier: 'low', capabilityTier: legacyTier,
-      }))
+  it('aceita modelos descobertos ao vivo em atribuições salvas', async () => {
+    const playbook = [
+      { id: 'codex', name: 'Codex', whenToUse: 'Use.', assignment: { agentId: 'codex', modelId: 'codex-live', effort: 'xhigh' } },
+      { id: 'opencode', name: 'OpenCode', whenToUse: 'Use.', assignment: { agentId: 'opencode', modelId: 'provider/modelo-novo' } },
+    ]
+    expect((await savePlaybook(playbook)).status).toBe(200)
+    expect(await validation()).toEqual({ invalidAssignments: [] })
 
-      const openCode = (await inventory()).find(({ id }) => id === agentId)
-      expect(openCode?.models).toContainEqual({
-        id: modelId, costTier: 'low', capabilityTier, efforts: [], classification: 'developer',
-      })
-    },
-  )
-
-  it.each([0, 6, 2.5, '5', 'high', null])('recusa capacidade inválida %j na API', async (capability) => {
-    expect((await classify('opencode', 'provider/modelo-novo', 'free', capability)).status).toBe(400)
+    const unsupported = [{ ...playbook[0], assignment: { ...playbook[0].assignment, effort: 'low' } }]
+    expect((await savePlaybook(unsupported)).status).toBe(200)
+    expect(await validation()).toEqual({ invalidAssignments: [{ roleId: 'codex', reason: 'unsupported_effort' }] })
   })
 
-  it('recusa alterações em modelos curados e faixas inválidas', async () => {
-    const before = await inventory()
-    expect((await classify('opencode', 'opencode/flint-40b-free')).status).toBe(409)
-    expect((await classify('opencode', 'provider/modelo-novo', 'invalid')).status).toBe(400)
-    expect(await inventory()).toEqual(before)
+  it('ignora um diretório de classificações antigo na home', async () => {
+    const directory = join(home, '.config', 'playbook-generator', 'model-classifications')
+    await mkdir(directory, { recursive: true })
+    await writeFile(join(directory, 'antigo.json'), JSON.stringify({
+      agentId: 'opencode', modelId: 'provider/modelo-novo', costTier: 'low', capabilityTier: 'high',
+    }))
+    await writeFile(join(directory, 'corrompido.json'), '{')
+
+    const openCode = (await inventory()).find(({ id }) => id === 'opencode')
+    expect(openCode?.models).toContainEqual({ id: 'provider/modelo-novo', efforts: [] })
+    const playbook = [{ id: 'novo', name: 'Novo', whenToUse: 'Use.', assignment: { agentId: 'opencode', modelId: 'provider/modelo-novo' } }]
+    expect((await savePlaybook(playbook)).status).toBe(200)
+    expect(await validation()).toEqual({ invalidAssignments: [] })
+  })
+
+  it.each([
+    ['GET', '/api/presets'],
+    ['GET', '/api/default-roles'],
+    ['PUT', '/api/classifications'],
+  ])('não expõe mais %s %s', async (method, path) => {
+    expect((await app.request(path, { method })).status).toBe(404)
   })
 
   it('omite modelos de agentes ausentes mesmo quando existe um cache', async () => {
     installed.delete('codex')
     installed.delete('opencode')
     expect((await inventory()).map(({ id }) => id)).toEqual(['claude'])
-    expect((await classify('codex', 'codex-live')).status).toBe(404)
   })
 
   it('atualiza a listagem ao vivo ao refazer a detecção', async () => {
@@ -131,7 +128,7 @@ describe('catálogo pela API', () => {
     openCodeModels = 'provider/modelo-diferente\n'
     expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
     const openCode = (await inventory()).find(({ id }) => id === 'opencode')
-    expect(openCode?.models.filter(({ classification }) => classification === 'unclassified'))
-      .toEqual([expect.objectContaining({ id: 'provider/modelo-diferente' })])
+    expect(openCode?.models.map(({ id }) => id)).toContain('provider/modelo-diferente')
+    expect(openCode?.models.map(({ id }) => id)).not.toContain('provider/modelo-novo')
   })
 })

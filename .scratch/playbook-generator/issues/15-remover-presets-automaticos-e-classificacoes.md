@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Gerador de presets, rota de presets e tela de presets removidos
-- [ ] Faixas de custo e capacidade removidas do catálogo, da API e da UI
-- [ ] Classificações removidas (rota, arquivo, formulário); um arquivo de classificações antigo na home é ignorado sem erro
-- [ ] Papéis padrão sem capacidade exigida nem esforço preferido
-- [ ] Modelos descobertos ao vivo aparecem como disponíveis, sem destaque de 'sem classificação', e podem ser escolhidos no editor
-- [ ] Primeira vez: detecção → editor com papéis padrão sem atribuição; o cartão Personalizado deixa de existir porque o editor já parte dele
-- [ ] Validação de atribuições continua funcionando (agente, modelo e esforço)
-- [ ] Testes de presets e classificações removidos ou reescritos; os demais continuam passando
+- [x] Gerador de presets, rota de presets e tela de presets removidos
+- [x] Faixas de custo e capacidade removidas do catálogo, da API e da UI
+- [x] Classificações removidas (rota, arquivo, formulário); um arquivo de classificações antigo na home é ignorado sem erro
+- [x] Papéis padrão sem capacidade exigida nem esforço preferido
+- [x] Modelos descobertos ao vivo aparecem como disponíveis, sem destaque de 'sem classificação', e podem ser escolhidos no editor
+- [x] Primeira vez: detecção → editor com papéis padrão sem atribuição; o cartão Personalizado deixa de existir porque o editor já parte dele
+- [x] Validação de atribuições continua funcionando (agente, modelo e esforço)
+- [x] Testes de presets e classificações removidos ou reescritos; os demais continuam passando

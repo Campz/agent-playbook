@@ -2,12 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppContext, RecentProject } from '../src/context.js'
 import type { Detection } from '../src/detection.js'
-import type { Model, Models } from '../src/models.js'
-import type { Playbook } from '../src/playbook.js'
+import type { Models } from '../src/models.js'
 import { AgentModels } from './agent-models.js'
 import { OrchestratorBindings } from './orchestrator-bindings.js'
 import { PlaybookEditor } from './playbook-editor.js'
-import { PresetPicker } from './preset-picker.js'
 import { strings } from './strings.js'
 import './style.css'
 
@@ -47,16 +45,6 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
     void detect('GET')
   }, [detect])
 
-  function updateModel(agentId: string, model: Model) {
-    setState((current) => {
-      if (current.status !== 'success' || !current.inventory) return current
-      const agents = current.inventory.agents.map((agent) => agent.id === agentId
-        ? { ...agent, models: agent.models.map((entry) => entry.id === model.id ? model : entry) }
-        : agent)
-      return { ...current, inventory: { agents } }
-    })
-  }
-
   return (
     <section className="detection" aria-labelledby="detection-title">
       <h2 id="detection-title">{strings.detectionTitle}</h2>
@@ -88,7 +76,7 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
         {strings.detectAgain}
       </button>
       {onContinue && state.status === 'success' && (
-        <button type="button" onClick={onContinue}>{strings.viewPresets}</button>
+        <button type="button" onClick={onContinue}>{strings.continue}</button>
       )}
       {state.status === 'success' && (
         <div className="models">
@@ -99,7 +87,6 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
               agentId={id}
               agentName={state.detection.agents.find((agent) => agent.id === id)?.name ?? id}
               models={models}
-              onSave={(model) => updateModel(id, model)}
             />
           ))}
         </div>
@@ -109,8 +96,8 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
 }
 
 function Workspace({ context }: { context: AppContext }) {
-  const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
-  const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global'; initialPlaybook?: Playbook; basedOn?: string } | null>(null)
+  const [view, setView] = useState<'loading' | 'detection' | 'playbook'>('loading')
+  const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global' } | null>(null)
   const [bindingRevision, setBindingRevision] = useState(0)
   const refreshBindings = useCallback(() => setBindingRevision((revision) => revision + 1), [])
 
@@ -133,8 +120,8 @@ function Workspace({ context }: { context: AppContext }) {
     return () => controller.abort()
   }, [context.mode])
 
-  function openEditor(scope: 'project' | 'global', initialPlaybook?: Playbook, basedOn?: string) {
-    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, scope, initialPlaybook, basedOn }))
+  function openEditor(scope: 'project' | 'global') {
+    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, scope }))
     setView('playbook')
   }
 
@@ -150,9 +137,6 @@ function Workspace({ context }: { context: AppContext }) {
           <button type="button" aria-pressed={view === 'detection'} onClick={() => setView('detection')}>
             {strings.detectionTitle}
           </button>
-          <button type="button" aria-pressed={view === 'presets'} onClick={() => setView('presets')}>
-            {strings.presets}
-          </button>
           {context.mode === 'project' && (
             <button type="button" aria-pressed={view === 'playbook' && editor.scope === 'project'} onClick={() => switchEditor('project')}>
               {strings.playbookProject}
@@ -165,17 +149,10 @@ function Workspace({ context }: { context: AppContext }) {
       )}
       {view === 'loading' && <p role="status">{strings.loadingPlaybook}</p>}
       {view === 'detection' && (
-        <AgentDetection onContinue={editor ? undefined : () => setView('presets')} onRedetect={refreshBindings} />
-      )}
-      {view === 'presets' && (
-        <PresetPicker
-          onSelect={(playbook, basedOn) => openEditor(editor?.scope ?? (context.mode === 'project' ? 'project' : 'global'), playbook, basedOn)}
-          onBack={editor ? undefined : () => setView('detection')}
-        />
+        <AgentDetection onContinue={editor ? undefined : () => openEditor(context.mode)} onRedetect={refreshBindings} />
       )}
       {editor && (
-        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope}
-          initialPlaybook={editor.initialPlaybook} basedOn={editor.basedOn} />
+        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope} />
       )}
       <OrchestratorBindings key={`bindings-${bindingRevision}`} />
     </>

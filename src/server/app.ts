@@ -12,12 +12,10 @@ import { validatePlaybook } from '../playbook-validation.js'
 import type { ProjectPlaybook, ProjectPlaybookSave } from '../project-playbook.js'
 import { agentAdapters } from './agents.js'
 import { createBindingRoutes } from './orchestrator-binding.js'
-import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
+import { listModels } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPlaybookStore, createProjectPlaybookStore, defaultPlaybook } from './playbook-store.js'
-import { defaultRoles } from './default-roles.js'
 import { ensurePlaybookExcluded } from './git-exclude.js'
-import { generatePresets } from './preset-generator.js'
 import { applyProjectOperations, diffProjectPlaybook } from './project-operations.js'
 import { createRecentProjectsStore } from './recent-projects.js'
 
@@ -48,7 +46,6 @@ export type AppDependencies = {
 export function createApp(dependencies: AppDependencies) {
   const { home, cwd, runCommand } = dependencies
   const app = new Hono()
-  const classifications = createClassificationStore(home)
   const playbook = createPlaybookStore(home)
   const recentProjects = createRecentProjectsStore(home)
   let currentContext: Promise<AppContext> | undefined
@@ -110,7 +107,7 @@ export function createApp(dependencies: AppDependencies) {
 
   async function getInvalidAssignments(roles: Playbook) {
     if (!roles.some(({ assignment }) => assignment)) return []
-    return validatePlaybook(roles, await classifications.apply(await getInventory()))
+    return validatePlaybook(roles, await getInventory())
   }
 
   async function renderMarkdown(roles: Playbook) {
@@ -154,15 +151,8 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/models', async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json(await classifications.apply(await getInventory()))
+    return c.json(await getInventory())
   })
-
-  app.get('/api/presets', async (c) => {
-    c.header('Cache-Control', 'no-store')
-    return c.json(generatePresets(await classifications.apply(await getInventory()), defaultRoles))
-  })
-
-  app.get('/api/default-roles', (c) => c.json(defaultPlaybook()))
 
   app.get('/api/playbook/global/status', async (c) => {
     c.header('Cache-Control', 'no-store')
@@ -241,23 +231,6 @@ export function createApp(dependencies: AppDependencies) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
     return c.json({ markdown: await renderMarkdown(result.data) })
-  })
-
-  app.put('/api/classifications', async (c) => {
-    const input = await c.req.json().catch(() => null)
-    const classification = parseClassification(input)
-    if (!classification || typeof input.agentId !== 'string' || typeof input.modelId !== 'string') {
-      return c.json({ error: 'invalid_classification' }, 400)
-    }
-
-    const { agentId, modelId } = input
-    const { agents } = await getInventory()
-    const model = agents.find((agent) => agent.id === agentId)?.models.find((entry) => entry.id === modelId)
-    if (!model) return c.json({ error: 'model_not_found' }, 404)
-    if (model.classification === 'curated') return c.json({ error: 'curated_model' }, 409)
-
-    await classifications.save(agentId, modelId, classification)
-    return c.json({ ...model, ...classification, classification: 'developer' })
   })
 
   app.get('/api/context', async (c) => {

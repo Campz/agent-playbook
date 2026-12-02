@@ -176,18 +176,19 @@ describe('playbook global', () => {
     expect(markdown).toContain(delegated('codex exec -m modelo-live -c model_reasoning_effort=medium'))
     expect(await (await preview(playbook)).json()).toEqual({ markdown })
 
-    const classification = await app.request('/api/classifications', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: 'codex', modelId: 'modelo-live', costTier: 'low', capabilityTier: 3 }),
-    })
-    expect(classification.status).toBe(200)
-    expect(await validation()).toEqual({ invalidAssignments })
-
     claudeInstalled = true
     expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
     expect(await validation()).toEqual({ invalidAssignments: invalidAssignments.slice(1) })
     expect((await (await preview(playbook)).json()).markdown).toContain(delegated('claude -p --model claude-opus-5-5 --effort high'))
+  })
+
+  it('mantém o playbook global ausente até o primeiro salvamento', async () => {
+    const status = async () => (await app.request('/api/playbook/global/status')).json()
+    expect(await status()).toEqual({ exists: false })
+    expect((await app.request('/api/playbook/global')).status).toBe(200)
+    expect(await status()).toEqual({ exists: false })
+    expect((await save([])).status).toBe(200)
+    expect(await status()).toEqual({ exists: true })
   })
 
   it('valida e renderiza edições não salvas sem gravar arquivos', async () => {
