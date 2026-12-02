@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Toda requisição cujo cabeçalho `Host` não seja `127.0.0.1:<porta>` ou `localhost:<porta>` do próprio servidor é recusada (403), inclusive leituras e arquivos da interface
-- [ ] Requisições que alteram estado (POST, PUT, PATCH, DELETE) são recusadas quando o cabeçalho `Origin` existe e não é a origem do próprio servidor, ou quando `Sec-Fetch-Site` indica outro site
-- [ ] Requisições que alteram estado e têm corpo só são aceitas com `Content-Type: application/json`, para impedir envios por formulário de outros sites
-- [ ] O servidor não envia cabeçalhos CORS que liberem outras origens
-- [ ] A interface do app continua funcionando normalmente
-- [ ] Testes cobrem Host inválido (DNS rebinding), Origin de outro site, `Sec-Fetch-Site: cross-site`, corpo sem JSON e o caminho feliz da própria origem
+- [x] Toda requisição cujo cabeçalho `Host` não seja `127.0.0.1:<porta>` ou `localhost:<porta>` do próprio servidor é recusada (403), inclusive leituras e arquivos da interface
+- [x] Requisições que alteram estado (POST, PUT, PATCH, DELETE) são recusadas quando o cabeçalho `Origin` existe e não é a origem do próprio servidor, ou quando `Sec-Fetch-Site` indica outro site
+- [x] Requisições que alteram estado e têm corpo só são aceitas com `Content-Type: application/json`, para impedir envios por formulário de outros sites
+- [x] O servidor não envia cabeçalhos CORS que liberem outras origens
+- [x] A interface do app continua funcionando normalmente
+- [x] Testes cobrem Host inválido (DNS rebinding), Origin de outro site, `Sec-Fetch-Site: cross-site`, corpo sem JSON e o caminho feliz da própria origem

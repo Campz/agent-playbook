@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppContext } from '../src/context.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('projetos recentes', () => {
@@ -38,7 +38,7 @@ describe('projetos recentes', () => {
   })
 
   function create(cwd: string) {
-    return createApp({ home, cwd, runCommand })
+    return createLocalApp({ home, cwd, runCommand })
   }
 
   async function open(cwd: string, projectPath = cwd) {

@@ -3,14 +3,15 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('navegador de pastas', () => {
   let directory: string
   let home: string
   let repository: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const runCommand: CommandRunner = async (command, args, cwd) => {
     if (command !== 'git') return { exitCode: 1, stdout: '', stderr: '' }
@@ -28,7 +29,7 @@ describe('navegador de pastas', () => {
     await writeFile(join(home, '.bashrc'), 'segredo')
     expect((await runCommand('git', ['init', '--quiet'], repository)).exitCode).toBe(0)
     // cwd outside any repository: the app starts without a project.
-    app = createApp({ home, cwd: directory, runCommand })
+    app = createLocalApp({ home, cwd: directory, runCommand })
   })
 
   afterEach(async () => {

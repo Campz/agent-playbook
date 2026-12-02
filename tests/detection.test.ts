@@ -3,13 +3,14 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandResult, CommandRunner } from '../src/server/app.js'
 
 describe('/api/detection', () => {
   let temporaryDirectory: string
   let output: Map<string, CommandResult>
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const claude = { id: 'claude', name: 'Claude Code' }
   const codex = { id: 'codex', name: 'Codex' }
@@ -32,7 +33,7 @@ describe('/api/detection', () => {
       if (!result) throw new Error(`spawn ${command} ENOENT`)
       return result
     }
-    app = createApp({ home, cwd, runCommand })
+    app = createLocalApp({ home, cwd, runCommand })
   })
 
   afterEach(async () => {

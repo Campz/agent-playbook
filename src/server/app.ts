@@ -23,6 +23,7 @@ import { folderError, listFolder } from './folder-browser.js'
 import { applyProjectOperationsOver, diffProjectPlaybook } from './project-operations.js'
 import type { ProjectOperations } from './project-operations.js'
 import { createRecentProjectsStore } from './recent-projects.js'
+import { localAccessGuard } from './local-access.js'
 
 const contextInput = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('global') }),
@@ -55,11 +56,14 @@ export type AppDependencies = {
   home: string
   cwd: string
   runCommand: CommandRunner
+  /** The port the server listens on; only requests addressed to it are accepted. */
+  port: number
 }
 
 export function createApp(dependencies: AppDependencies) {
-  const { home, cwd, runCommand } = dependencies
+  const { home, cwd, runCommand, port } = dependencies
   const app = new Hono()
+  app.use('*', localAccessGuard(port))
   const presets = createPresetStore(home)
   const recentProjects = createRecentProjectsStore(home)
   let currentContext: Promise<AppContext> | undefined

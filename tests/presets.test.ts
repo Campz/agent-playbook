@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse, stringify } from 'yaml'
 import type { Playbook } from '../src/playbook.js'
 import type { Preset, PresetLibrary } from '../src/presets.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('biblioteca de presets', () => {
   let root: string
   let home: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const review = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.' }
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
@@ -42,7 +43,7 @@ describe('biblioteca de presets', () => {
     root = await mkdtemp(join(tmpdir(), 'playbook-generator-presets-'))
     home = join(root, 'home')
     await mkdir(home)
-    app = createApp({ home, cwd: home, runCommand })
+    app = createLocalApp({ home, cwd: home, runCommand })
   })
 
   afterEach(async () => {
@@ -195,7 +196,7 @@ describe('biblioteca de presets', () => {
     await expect(readFile(legacyPath())).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await readMarkdown()).toBe('markdown antigo')
 
-    const nextApp = createApp({ home, cwd: home, runCommand })
+    const nextApp = createLocalApp({ home, cwd: home, runCommand })
     expect(await (await nextApp.request('/api/presets')).json()).toEqual({ activeId, presets })
   })
 
@@ -223,7 +224,7 @@ describe('biblioteca de presets', () => {
     const repo = join(root, 'projeto')
     await mkdir(repo)
     execFileSync('git', ['init', '--quiet'], { cwd: repo })
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
 
     const first = await create('Econômico')
     await saveRoles(first.id, [review])
@@ -253,7 +254,7 @@ describe('biblioteca de presets', () => {
     const repo = join(root, 'projeto')
     await mkdir(repo)
     execFileSync('git', ['init', '--quiet'], { cwd: repo })
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
 
     const response = await send('PUT', '/api/playbook/project', [review])
     expect(await response.json()).toMatchObject({ createdGlobal: true })

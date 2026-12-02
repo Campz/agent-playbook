@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Models } from '../src/models.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('catálogo pela API', () => {
   let home: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
   let installed: Set<string>
   let openCodeModels: string
 
@@ -34,7 +35,7 @@ describe('catálogo pela API', () => {
         { slug: 'codex-hidden', visibility: 'hide' },
       ],
     }))
-    app = createApp({ home, cwd: home, runCommand })
+    app = createLocalApp({ home, cwd: home, runCommand })
   })
 
   afterEach(async () => {

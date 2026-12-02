@@ -5,14 +5,15 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import type { Playbook } from '../src/playbook.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('playbook do projeto', () => {
   let temporaryDirectory: string
   let home: string
   let repo: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const review = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.' }
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
@@ -33,7 +34,7 @@ describe('playbook do projeto', () => {
     repo = join(temporaryDirectory, 'projeto com espaços')
     await Promise.all([mkdir(home), mkdir(repo)])
     execFileSync('git', ['init', '--quiet'], { cwd: repo })
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
   })
 
   afterEach(async () => {
@@ -72,7 +73,7 @@ describe('playbook do projeto', () => {
       { op: 'add', id: api.id, role: api },
     ])
 
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
     const read = await app.request('/api/playbook/project')
     expect(read.status).toBe(200)
     expect(await read.json()).toEqual({
@@ -205,7 +206,7 @@ describe('playbook do projeto', () => {
     await writeFile(exclude, '# regras locais\r\n.playbook/\r\nrascunhos/\r\n.playbook/')
 
     for (let restart = 0; restart < 2; restart++) {
-      app = createApp({ home, cwd: repo, runCommand })
+      app = createLocalApp({ home, cwd: repo, runCommand })
       expect((await app.request('/api/context')).status).toBe(200)
       expect(await readFile(exclude, 'utf8')).toBe('# regras locais\r\n.playbook/\r\nrascunhos/\r\n')
     }
@@ -220,7 +221,7 @@ describe('playbook do projeto', () => {
     execFileSync('git', ['worktree', 'add', '--quiet', '--detach', worktree], { cwd: repo })
     const subdirectory = join(worktree, 'src')
     await mkdir(subdirectory)
-    app = createApp({ home, cwd: subdirectory, runCommand })
+    app = createLocalApp({ home, cwd: subdirectory, runCommand })
 
     const response = await app.request('/api/context')
     expect(response.status).toBe(200)

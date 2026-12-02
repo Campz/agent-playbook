@@ -11,9 +11,13 @@ export default defineConfig({
     {
       name: 'playbook-generator-api',
       configureServer(server) {
-        const listener = getRequestListener(createApp(getLocalDependencies()).fetch)
+        // The app accepts only requests addressed to its own port, known once Vite is listening.
+        let listener: ReturnType<typeof getRequestListener> | undefined
         server.middlewares.use((request, response, next) => {
           if (request.url?.startsWith('/api/')) {
+            const address = server.httpServer?.address()
+            const port = typeof address === 'object' && address ? address.port : server.config.server.port
+            listener ??= getRequestListener(createApp(getLocalDependencies(port ?? 5173)).fetch)
             return listener(request, response)
           }
           next()

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { BindingAction, BindingPreview, OrchestratorBinding } from '../src/binding.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 
 describe('ligação com o orquestrador', () => {
   const start = '<!-- playbook-generator:start -->'
@@ -12,7 +13,7 @@ describe('ligação com o orquestrador', () => {
   let root: string
   let home: string
   let cwd: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
   const path = () => join(home, '.claude', 'CLAUDE.md')
   const block = () => [
     start,
@@ -28,7 +29,7 @@ describe('ligação com o orquestrador', () => {
     cwd = join(root, 'project')
     await Promise.all([mkdir(home), mkdir(cwd)])
     execFileSync('git', ['init', '--quiet', '--template='], { cwd, env: { ...process.env, HOME: home } })
-    app = createApp({
+    app = createLocalApp({
       home,
       cwd,
       runCommand: async (command) => ({

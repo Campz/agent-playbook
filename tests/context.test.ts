@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('GET /api/context', () => {
@@ -42,7 +42,7 @@ describe('GET /api/context', () => {
       return { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' }
     }
 
-    return createApp({ home, cwd, runCommand }).request('/api/context')
+    return createLocalApp({ home, cwd, runCommand }).request('/api/context')
   }
 
   it('reporta o modo projeto quando iniciado na raiz do repositório', async () => {

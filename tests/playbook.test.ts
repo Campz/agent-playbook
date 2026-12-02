@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('playbook global', () => {
   let home: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
   const role = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.\nConfira as falhas.' }
   const dataDir = () => join(home, '.config', 'playbook-generator')
   const yamlPath = () => join(dataDir(), 'playbook.yaml')
@@ -24,7 +25,7 @@ describe('playbook global', () => {
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), 'playbook-generator-global-'))
-    app = createApp({ home, cwd: home, runCommand })
+    app = createLocalApp({ home, cwd: home, runCommand })
   })
 
   afterEach(async () => {
@@ -76,14 +77,14 @@ describe('playbook global', () => {
     expect(await response.json()).toEqual(playbook)
     expect(await activeRolesOnDisk()).toEqual(playbook)
 
-    const nextApp = createApp({ home, cwd: join(home, 'outro-projeto'), runCommand })
+    const nextApp = createLocalApp({ home, cwd: join(home, 'outro-projeto'), runCommand })
     const reloaded = await nextApp.request('/api/playbook/global')
     expect(reloaded.status).toBe(200)
     expect(await reloaded.json()).toEqual(playbook)
   })
 
   it('gera e atualiza o Markdown global com os comandos e as regras de delegação', async () => {
-    app = createApp({
+    app = createLocalApp({
       home,
       cwd: home,
       runCommand: async (_command, args) => args[0] === '--version'
@@ -133,7 +134,7 @@ describe('playbook global', () => {
 
   it('preserva atribuições inválidas no YAML e usa o inventário atual para validar e gerar Markdown', async () => {
     let claudeInstalled = false
-    app = createApp({
+    app = createLocalApp({
       home,
       cwd: home,
       runCommand: async (command, args) => args[0] === '--version'

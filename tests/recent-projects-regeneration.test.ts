@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Playbook } from '../src/playbook.js'
 import type { Preset } from '../src/presets.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('regeneração dos projetos recentes', () => {
@@ -14,7 +15,7 @@ describe('regeneração dos projetos recentes', () => {
   let alpha: string
   let beta: string
   let gamma: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const review = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.' }
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
@@ -39,14 +40,14 @@ describe('regeneração dos projetos recentes', () => {
     await Promise.all([home, alpha, beta, gamma].map((path) => mkdir(path)))
     for (const repo of [alpha, beta, gamma]) spawnSync('git', ['init', '--quiet'], { cwd: repo })
     // The app under test runs outside any repository: every project is reached as a recent one.
-    app = createApp({ home, cwd: home, runCommand })
+    app = createLocalApp({ home, cwd: home, runCommand })
   })
 
   afterEach(async () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  function send(target: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) {
+  function send(target: LocalApp, method: string, path: string, body?: unknown) {
     return target.request(path, {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -71,7 +72,7 @@ describe('regeneração dos projetos recentes', () => {
 
   /** Opens the project in its own app, which records it as recent. */
   async function open(project: string) {
-    const projectApp = createApp({ home, cwd: project, runCommand })
+    const projectApp = createLocalApp({ home, cwd: project, runCommand })
     expect(await ok(projectApp.request('/api/context'))).toEqual({ mode: 'project', projectPath: project })
     return projectApp
   }

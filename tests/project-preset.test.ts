@@ -7,14 +7,15 @@ import { parse } from 'yaml'
 import type { Playbook } from '../src/playbook.js'
 import type { Preset } from '../src/presets.js'
 import type { ProjectPlaybook } from '../src/project-playbook.js'
-import { createApp } from '../src/server/app.js'
+import { createLocalApp } from './local-app.js'
+import type { LocalApp } from './local-app.js'
 import type { CommandRunner } from '../src/server/app.js'
 
 describe('preset por projeto', () => {
   let root: string
   let home: string
   let repo: string
-  let app: ReturnType<typeof createApp>
+  let app: LocalApp
 
   const review = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.' }
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
@@ -37,7 +38,7 @@ describe('preset por projeto', () => {
     repo = join(root, 'projeto')
     await Promise.all([mkdir(home), mkdir(repo)])
     execFileSync('git', ['init', '--quiet'], { cwd: repo })
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
   })
 
   afterEach(async () => {
@@ -214,7 +215,7 @@ describe('preset por projeto', () => {
     expect(await choiceOnDisk()).toEqual({ id: client.id })
 
     // The warning stays across restarts until the developer picks another preset.
-    app = createApp({ home, cwd: repo, runCommand })
+    app = createLocalApp({ home, cwd: repo, runCommand })
     expect((await project()).warning?.code).toBe('chosen_preset_missing')
     const other = await preset('Outro', [tests])
     expect((await choose(other.id)).warning).toBeUndefined()

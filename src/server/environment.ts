@@ -10,6 +10,6 @@ const runCommand: CommandRunner = (command, args, cwd, timeout) =>
     })
   })
 
-export function getLocalDependencies(): AppDependencies {
-  return { home: homedir(), cwd: process.cwd(), runCommand }
+export function getLocalDependencies(port: number): AppDependencies {
+  return { home: homedir(), cwd: process.cwd(), runCommand, port }
 }
