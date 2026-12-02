@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import type { BindingAction, BindingPreview, BindingStatus } from '../binding.js'
 import type { DetectedAgent } from '../detection.js'
 import { agentAdapters } from './agents.js'
+import { delegationEnvironmentVariable, delegationMarker } from './delegation.js'
 
 const startMarker = '<!-- playbook-generator:start -->'
 const endMarker = '<!-- playbook-generator:end -->'
@@ -39,6 +40,7 @@ function inspect(contents: Buffer, markdownPath: string) {
   const lineEnding = (valid ? bytes.slice(bodyStart, bodyEnd) : bytes).match(/\r?\n/)?.[0] ?? '\n'
   const body = Buffer.from([
     '',
+    `If the environment variable ${delegationEnvironmentVariable} is set, or your task starts with the line ${JSON.stringify(delegationMarker)}, you are a delegate: do the task directly, do not read the playbook and do not delegate.`,
     'If the current project has a `.playbook/playbook.md` file, read and follow it.',
     `Otherwise, read and follow the global playbook at ${JSON.stringify(markdownPath)}.`,
     '',

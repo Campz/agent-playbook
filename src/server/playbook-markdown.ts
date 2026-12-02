@@ -1,6 +1,7 @@
 import type { Playbook } from '../playbook.js'
 import type { InvalidAssignment } from '../playbook-validation.js'
 import type { AgentAdapter } from './agents.js'
+import { delegationMarker } from './delegation.js'
 
 export function renderPlaybookMarkdown(
   playbook: Playbook,
@@ -15,7 +16,8 @@ export function renderPlaybookMarkdown(
       '## Delegation rules',
       '- Delegate one task at a time in the same working directory.',
       '- If a delegation fails, do the work yourself and tell the developer which role failed.',
-      '- Replace `<task>` with the task description, quoted as a single shell argument.',
+      `- Start every delegated task, whether sent through a command or to a native subagent, with this exact first line: ${delegationMarker}`,
+      '- In commands, keep that first line and replace `<task>` with the task description, inside the same quoted shell argument.',
     ].join('\n'),
   ]
 

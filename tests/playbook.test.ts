@@ -14,6 +14,8 @@ describe('playbook global', () => {
   const yamlPath = () => join(dataDir(), 'playbook.yaml')
   const markdownPath = () => join(dataDir(), 'playbook.md')
   const runCommand: CommandRunner = async () => ({ exitCode: 1, stdout: '', stderr: '' })
+  const marker = '[playbook-generator: delegated task]'
+  const delegated = (command: string) => `PLAYBOOK_DELEGATED=1 ${command} "${marker}\n<task>"`
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), 'playbook-generator-global-'))
@@ -104,9 +106,9 @@ describe('playbook global', () => {
       expect(markdown).toContain(`## ${name}\n\n**When to use**\n\n${whenToUse}`)
     }
     for (const command of [
-      'claude -p --model claude-opus-5-5 --effort high "<task>"',
-      'codex exec -m gpt-6.2-sol -c model_reasoning_effort=medium "<task>"',
-      'opencode run -m opencode/flint-40b-free "<task>"',
+      delegated('claude -p --model claude-opus-5-5 --effort high'),
+      delegated('codex exec -m gpt-6.2-sol -c model_reasoning_effort=medium'),
+      delegated('opencode run -m opencode/flint-40b-free'),
     ]) {
       expect(markdown).toContain('```sh\n' + command + '\n```')
     }
@@ -115,6 +117,9 @@ describe('playbook global', () => {
     expect(markdown).toContain('If you are OpenCode, use your native subagent mechanism with model opencode/flint-40b-free.')
     expect(markdown).toContain(`${role.whenToUse}\n\nDo this work yourself.`)
     expect(markdown).toContain('Delegate one task at a time in the same working directory.')
+    expect(markdown).toContain(
+      `- Start every delegated task, whether sent through a command or to a native subagent, with this exact first line: ${marker}`,
+    )
     expect(markdown).toContain('If a delegation fails, do the work yourself and tell the developer which role failed.')
 
     expect((await save([role])).status).toBe(200)
@@ -167,8 +172,8 @@ describe('playbook global', () => {
       const section = sections.find((section) => section.startsWith(name + '\n'))
       expect(section?.trim()).toBe(`${name}\n\n**When to use**\n\n${role.whenToUse}\n\nDo this work yourself. The configured assignment is unavailable.`)
     }
-    expect(markdown).toContain('codex exec -m gpt-6.2-sol -c model_reasoning_effort=low "<task>"')
-    expect(markdown).toContain('codex exec -m modelo-live -c model_reasoning_effort=medium "<task>"')
+    expect(markdown).toContain(delegated('codex exec -m gpt-6.2-sol -c model_reasoning_effort=low'))
+    expect(markdown).toContain(delegated('codex exec -m modelo-live -c model_reasoning_effort=medium'))
     expect(await (await preview(playbook)).json()).toEqual({ markdown })
 
     const classification = await app.request('/api/classifications', {
@@ -182,7 +187,7 @@ describe('playbook global', () => {
     claudeInstalled = true
     expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
     expect(await validation()).toEqual({ invalidAssignments: invalidAssignments.slice(1) })
-    expect((await (await preview(playbook)).json()).markdown).toContain('claude -p --model claude-opus-5-5 --effort high "<task>"')
+    expect((await (await preview(playbook)).json()).markdown).toContain(delegated('claude -p --model claude-opus-5-5 --effort high'))
   })
 
   it('valida e renderiza edições não salvas sem gravar arquivos', async () => {

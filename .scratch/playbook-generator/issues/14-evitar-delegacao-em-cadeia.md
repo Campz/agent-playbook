@@ -10,10 +10,10 @@ O bloco instalado nos orquestradores passa a dizer: se a variável estiver defin
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Os comandos de delegação gerados para Claude Code, Codex e OpenCode definem a variável de ambiente de delegação
-- [ ] O markdown gerado instrui o orquestrador a iniciar toda tarefa delegada (CLI ou subagente nativo) com o marcador fixo
-- [ ] O bloco instalado nos orquestradores contém a regra do delegado (variável ou marcador → executar sem ler o playbook e sem delegar)
-- [ ] Blocos instalados antes desta mudança aparecem como desatualizados na aba Orquestradores e podem ser atualizados
-- [ ] Testes cobrem os comandos com a variável, o marcador no markdown, a regra no bloco e o status desatualizado de um bloco antigo
+- [x] Os comandos de delegação gerados para Claude Code, Codex e OpenCode definem a variável de ambiente de delegação
+- [x] O markdown gerado instrui o orquestrador a iniciar toda tarefa delegada (CLI ou subagente nativo) com o marcador fixo
+- [x] O bloco instalado nos orquestradores contém a regra do delegado (variável ou marcador → executar sem ler o playbook e sem delegar)
+- [x] Blocos instalados antes desta mudança aparecem como desatualizados na aba Orquestradores e podem ser atualizados
+- [x] Testes cobrem os comandos com a variável, o marcador no markdown, a regra no bloco e o status desatualizado de um bloco antigo

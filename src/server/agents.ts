@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { AgentId, DetectedAgent } from '../detection.js'
 import type { Role } from '../playbook.js'
 import type { AppDependencies } from './app.js'
+import { delegationCommand } from './delegation.js'
 
 type DetectionEnvironment = Pick<AppDependencies, 'cwd' | 'runCommand'>
 
@@ -105,21 +106,21 @@ const claudeCode = createVersionAdapter(
   { id: 'claude', name: 'Claude Code', binary: 'claude' },
   '.claude/CLAUDE.md',
   'claude(?: code)?',
-  ({ modelId, effort }) => `claude -p --model ${shellArgument(modelId)} --effort ${effortArgument(effort)} "<task>"`,
+  ({ modelId, effort }) => delegationCommand(`claude -p --model ${shellArgument(modelId)} --effort ${effortArgument(effort)}`),
 )
 const codex = createVersionAdapter(
   { id: 'codex', name: 'Codex', binary: 'codex' },
   // Like the model cache, the instruction path uses the injected home.
   '.codex/AGENTS.md',
   'codex(?:-cli)?',
-  ({ modelId, effort }) => `codex exec -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)} "<task>"`,
+  ({ modelId, effort }) => delegationCommand(`codex exec -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)}`),
   listCodexModels,
 )
 const openCode = createVersionAdapter(
   { id: 'opencode', name: 'OpenCode', binary: 'opencode' },
   '.config/opencode/AGENTS.md',
   'opencode',
-  ({ modelId }) => `opencode run -m ${shellArgument(modelId)} "<task>"`,
+  ({ modelId }) => delegationCommand(`opencode run -m ${shellArgument(modelId)}`),
   listOpenCodeModels,
 )
 

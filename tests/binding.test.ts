@@ -16,6 +16,7 @@ describe('ligação com o orquestrador', () => {
   const path = () => join(home, '.claude', 'CLAUDE.md')
   const block = () => [
     start,
+    'If the environment variable PLAYBOOK_DELEGATED is set, or your task starts with the line "[playbook-generator: delegated task]", you are a delegate: do the task directly, do not read the playbook and do not delegate.',
     'If the current project has a `.playbook/playbook.md` file, read and follow it.',
     `Otherwise, read and follow the global playbook at "${join(home, '.config', 'playbook-generator', 'playbook.md')}".`,
     end,
@@ -116,6 +117,34 @@ describe('ligação com o orquestrador', () => {
     const removal = await preview('remove')
     expect((await confirm('remove', removal.token)).status).toBe(200)
     expect(await readFile(path())).toEqual(Buffer.concat([before, Buffer.from(after)]))
+    expect(await readdir(cwd)).toEqual(['.git'])
+  })
+
+  it('marca o bloco da versão anterior como desatualizado e o atualiza só entre os marcadores', async () => {
+    const previousBlock = [
+      start,
+      'If the current project has a `.playbook/playbook.md` file, read and follow it.',
+      `Otherwise, read and follow the global playbook at "${join(home, '.config', 'playbook-generator', 'playbook.md')}".`,
+      end,
+    ].join('\n')
+    const before = '# Minhas instruções\n\nUse português.\n\n'
+    const after = '\n\n## Depois do bloco\nNão altere esta parte.\n'
+    await mkdir(dirname(path()))
+    await writeFile(path(), before + previousBlock + after)
+    expect((await statuses())[0].status).toBe('outdated')
+    const update = await preview('install')
+    expect(update.change).toEqual({
+      offset: Buffer.byteLength(before + start),
+      removed: previousBlock.slice(start.length, -end.length),
+      added: block().slice(start.length, -end.length),
+      encoding: 'utf8',
+    })
+    expect((await confirm('install', update.token)).status).toBe(200)
+    expect((await statuses())[0].status).toBe('installed')
+    const updated = await readFile(path(), 'utf8')
+    expect(updated).toBe(before + block() + after)
+    expect(updated).toContain('PLAYBOOK_DELEGATED is set')
+    expect(updated.indexOf('you are a delegate')).toBeLessThan(updated.indexOf('read and follow it'))
     expect(await readdir(cwd)).toEqual(['.git'])
   })
 
