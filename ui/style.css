@@ -231,17 +231,18 @@ main {
 /* Tabs: underline style. Segmented: pill style for sub-views. */
 .tabs {
   display: flex; gap: 0.25rem;
-  border-block-end: 1px solid var(--border);
+  box-shadow: inset 0 -1px var(--border);
   margin-block-end: 1.25rem;
-  overflow-x: auto;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
 }
+.tabs::-webkit-scrollbar { display: none; }
 .tabs [role='tab'] {
   font: inherit; font-size: 0.9375rem; font-weight: 500;
   color: var(--text-muted);
   background: none; border: 0;
   padding: 0.625rem 0.875rem;
   border-block-end: 2px solid transparent;
-  margin-block-end: -1px;
   cursor: pointer; white-space: nowrap;
 }
 .tabs [role='tab']:hover { color: var(--text); }
