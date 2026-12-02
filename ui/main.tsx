@@ -243,7 +243,7 @@ function App() {
                   ))}
                 </select>
               </label>
-              <button type="button" className="btn btn-small" disabled={switching} onClick={() => setBrowsing(true)}>
+              <button type="button" className="btn context-open" disabled={switching} onClick={() => setBrowsing(true)}>
                 {strings.openProject}
               </button>
             </div>
