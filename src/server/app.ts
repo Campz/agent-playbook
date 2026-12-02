@@ -7,12 +7,15 @@ import type { Models } from '../models.js'
 import { playbookIssues, playbookSchema } from '../playbook.js'
 import type { Playbook, PlaybookError } from '../playbook.js'
 import { validatePlaybook } from '../playbook-validation.js'
+import type { ProjectPlaybook, ProjectPlaybookSave } from '../project-playbook.js'
 import { agentAdapters } from './agents.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
-import { createPlaybookStore } from './playbook-store.js'
+import { createPlaybookStore, createProjectPlaybookStore, defaultPlaybook } from './playbook-store.js'
 import { defaultRoles } from './default-roles.js'
+import { ensurePlaybookExcluded } from './git-exclude.js'
 import { generatePresets } from './preset-generator.js'
+import { applyProjectOperations, diffProjectPlaybook } from './project-operations.js'
 
 export type CommandResult = {
   exitCode: number
@@ -40,6 +43,31 @@ export function createApp(dependencies: AppDependencies) {
   const playbook = createPlaybookStore(home)
   let detection: Promise<DetectedAgent[]> | undefined
   let inventory: Promise<Models> | undefined
+  let pendingSave = Promise.resolve()
+
+  async function openContext(): Promise<AppContext> {
+    const result = await runCommand('git', ['rev-parse', '--show-toplevel'], cwd)
+    const projectPath = result.stdout.replace(/\r?\n$/, '')
+    if (result.exitCode !== 0 || !projectPath) return { mode: 'global' }
+    await ensurePlaybookExcluded(projectPath, runCommand)
+    return { mode: 'project', projectPath }
+  }
+
+  async function getProjectStore() {
+    const context = await openContext()
+    if (context.mode === 'project') return createProjectPlaybookStore(context.projectPath)
+  }
+
+  async function loadProject(): Promise<ProjectPlaybook | PlaybookError | undefined> {
+    const project = await getProjectStore()
+    if (!project) return
+    const global = await playbook.loadSaved()
+    if (!global) return { hasGlobal: false, roles: applyProjectOperations(defaultPlaybook(), []) }
+    if (!Array.isArray(global)) return global
+    const operations = await project.load()
+    if (!Array.isArray(operations)) return operations
+    return { hasGlobal: true, roles: applyProjectOperations(global, operations) }
+  }
 
   function detectAgents() {
     return Promise.all(agentAdapters.map((adapter) => adapter.detect({ cwd, runCommand })))
@@ -54,6 +82,32 @@ export function createApp(dependencies: AppDependencies) {
   async function getInvalidAssignments(roles: Playbook) {
     if (!roles.some(({ assignment }) => assignment)) return []
     return validatePlaybook(roles, await classifications.apply(await getInventory()))
+  }
+
+  async function renderMarkdown(roles: Playbook) {
+    const invalidAssignments = await getInvalidAssignments(roles)
+    return renderPlaybookMarkdown(roles, agentAdapters, invalidAssignments)
+  }
+
+  function saveInOrder<T>(save: () => Promise<T>) {
+    const saving = pendingSave.then(save)
+    pendingSave = saving.then(() => {}, () => {})
+    return saving
+  }
+
+  async function saveGlobal(roles: Playbook, project: Awaited<ReturnType<typeof getProjectStore>>) {
+    const refreshProject = project && await project.exists()
+    const operations = refreshProject ? await project.load() : []
+    if (!Array.isArray(operations)) return operations
+    const markdown = await renderMarkdown(roles)
+    const projectMarkdown = refreshProject
+      ? await renderMarkdown(applyProjectOperations(roles, operations).filter(({ origin }) => origin !== 'desativado'))
+      : undefined
+
+    const save = () => playbook.save(roles, markdown)
+    if (project && projectMarkdown !== undefined) await project.saveMarkdown(projectMarkdown, save)
+    else await save()
+    return operations
   }
 
   app.get('/api/detection', async (c) => {
@@ -97,15 +151,56 @@ export function createApp(dependencies: AppDependencies) {
     return c.json({ invalidAssignments: await getInvalidAssignments(result) })
   })
 
+  app.get('/api/playbook/project', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await loadProject()
+    if (!result) return c.json({ error: 'project_not_found' }, 404)
+    return 'error' in result ? c.json(result, 500) : c.json(result)
+  })
+
+  app.get('/api/playbook/project/validation', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await loadProject()
+    if (!result) return c.json({ error: 'project_not_found' }, 404)
+    if ('error' in result) return c.json(result, 500)
+    const active = result.roles.filter(({ origin }) => origin !== 'desativado')
+    return c.json({ invalidAssignments: await getInvalidAssignments(active) })
+  })
+
   app.put('/api/playbook/global', async (c) => {
     const input: unknown = await c.req.json().catch(() => null)
     const result = playbookSchema.safeParse(input)
     if (!result.success) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
-    const invalidAssignments = await getInvalidAssignments(result.data)
-    await playbook.save(result.data, renderPlaybookMarkdown(result.data, agentAdapters, invalidAssignments))
-    return c.json(result.data)
+    return saveInOrder(async () => {
+      const saved = await saveGlobal(result.data, await getProjectStore())
+      return Array.isArray(saved) ? c.json(result.data) : c.json(saved, 500)
+    })
+  })
+
+  app.put('/api/playbook/project', async (c) => {
+    const project = await getProjectStore()
+    if (!project) return c.json({ error: 'project_not_found' }, 404)
+    const input: unknown = await c.req.json().catch(() => null)
+    const result = playbookSchema.safeParse(input)
+    if (!result.success) {
+      return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
+    }
+    return saveInOrder(async () => {
+      const global = await playbook.loadSaved()
+      if (!global) {
+        const saved = await saveGlobal(result.data, project)
+        if (!Array.isArray(saved)) return c.json(saved, 500)
+        return c.json({ hasGlobal: true, roles: applyProjectOperations(result.data, saved), createdGlobal: true } satisfies ProjectPlaybookSave)
+      }
+      if (!Array.isArray(global)) return c.json(global, 500)
+      const operations = diffProjectPlaybook(global, result.data)
+      const roles = applyProjectOperations(global, operations)
+      const active = roles.filter(({ origin }) => origin !== 'desativado')
+      await project.save(operations, await renderMarkdown(active))
+      return c.json({ hasGlobal: true, roles } satisfies ProjectPlaybookSave)
+    })
   })
 
   app.post('/api/playbook/preview', async (c) => {
@@ -114,8 +209,7 @@ export function createApp(dependencies: AppDependencies) {
     if (!result.success) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
-    const invalidAssignments = await getInvalidAssignments(result.data)
-    return c.json({ markdown: renderPlaybookMarkdown(result.data, agentAdapters, invalidAssignments) })
+    return c.json({ markdown: await renderMarkdown(result.data) })
   })
 
   app.put('/api/classifications', async (c) => {
@@ -136,14 +230,8 @@ export function createApp(dependencies: AppDependencies) {
   })
 
   app.get('/api/context', async (c) => {
-    const result = await runCommand('git', ['rev-parse', '--show-toplevel'], cwd)
-    const projectPath = result.stdout.replace(/\r?\n$/, '')
-    const context: AppContext =
-      result.exitCode === 0 && projectPath
-        ? { mode: 'project', projectPath }
-        : { mode: 'global' }
     c.header('Cache-Control', 'no-store')
-    return c.json(context)
+    return c.json(await openContext())
   })
 
   const uiDirectory = fileURLToPath(new URL('../ui/', import.meta.url))

@@ -15,7 +15,7 @@ const assignmentSchema = z.strictObject({
   }
 })
 
-const roleSchema = z.strictObject({
+export const roleSchema = z.strictObject({
   id: z.string('O papel precisa de um identificador.').refine((id) => id.trim().length > 0, 'O identificador do papel não pode ficar vazio.'),
   name: z.string('Informe o nome do papel.').refine((name) => name.trim().length > 0, 'O nome do papel não pode ficar vazio.'),
   whenToUse: z.string('O campo “Quando usar” deve ser um texto.'),
@@ -56,6 +56,6 @@ export type PlaybookIssue = {
 }
 
 export type PlaybookError = {
-  error: 'invalid_playbook' | 'invalid_playbook_file'
+  error: 'invalid_playbook' | 'invalid_playbook_file' | 'invalid_project_playbook_file'
   issues: PlaybookIssue[]
 }

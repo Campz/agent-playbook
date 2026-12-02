@@ -233,6 +233,14 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.role-origin {
+  justify-self: start;
+  border: 1px solid GrayText;
+  border-radius: 1rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.875rem;
+}
+
 .role-card-invalid {
   border-color: light-dark(#9a3412, #fdba74);
 }

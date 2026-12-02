@@ -108,23 +108,36 @@ function AgentDetection({ onContinue }: { onContinue?: () => void }) {
 
 function App({ context }: { context: ViewState }) {
   const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
-  const [editor, setEditor] = useState<{ revision: number; initialPlaybook?: Playbook } | null>(null)
+  const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global'; initialPlaybook?: Playbook } | null>(null)
 
   useEffect(() => {
-    async function start() {
-      const response = await fetch('/api/playbook/global/status')
-      if (!response.ok) throw new Error(strings.playbookLoadError)
-      const status: { exists: boolean } = await response.json()
-      if (status.exists) openEditor()
-      else setView('detection')
+    if (context.mode !== 'global' && context.mode !== 'project') return
+    const scope = context.mode
+    const controller = new AbortController()
+    function startEditor() {
+      if (controller.signal.aborted) return
+      setEditor({ revision: 0, scope })
+      setView('playbook')
     }
-    // Let the editor surface load errors and preserve its existing recovery flow.
-    void start().catch(() => openEditor())
-  }, [])
+    async function start() {
+      const response = await fetch('/api/playbook/global/status', { signal: controller.signal })
+      if (!response.ok) throw new Error(strings.playbookLoadError.global)
+      const status: { exists: boolean } = await response.json()
+      if (status.exists) startEditor()
+      else if (!controller.signal.aborted) setView('detection')
+    }
+    void start().catch(startEditor)
+    return () => controller.abort()
+  }, [context.mode])
 
-  function openEditor(initialPlaybook?: Playbook) {
-    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, initialPlaybook }))
+  function openEditor(scope: 'project' | 'global', initialPlaybook?: Playbook) {
+    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, scope, initialPlaybook }))
     setView('playbook')
+  }
+
+  function switchEditor(scope: 'project' | 'global') {
+    if (editor?.scope === scope) setView('playbook')
+    else openEditor(scope)
   }
 
   return (
@@ -154,18 +167,26 @@ function App({ context }: { context: ViewState }) {
           <button type="button" aria-pressed={view === 'presets'} onClick={() => setView('presets')}>
             {strings.presets}
           </button>
-          <button type="button" aria-pressed={view === 'playbook'} onClick={() => setView('playbook')}>
+          {context.mode === 'project' && (
+            <button type="button" aria-pressed={view === 'playbook' && editor.scope === 'project'} onClick={() => switchEditor('project')}>
+              {strings.playbookProject}
+            </button>
+          )}
+          <button type="button" aria-pressed={view === 'playbook' && editor.scope === 'global'} onClick={() => switchEditor('global')}>
             {strings.playbookGlobal}
           </button>
         </nav>
       )}
-      {view === 'loading' && <p role="status">{strings.loadingPlaybook}</p>}
+      {view === 'loading' && (context.mode === 'global' || context.mode === 'project') && <p role="status">{strings.loadingPlaybook}</p>}
       {view === 'detection' && <AgentDetection onContinue={editor ? undefined : () => setView('presets')} />}
       {view === 'presets' && (
-        <PresetPicker onSelect={openEditor} onBack={editor ? undefined : () => setView('detection')} />
+        <PresetPicker
+          onSelect={(playbook) => openEditor(editor?.scope ?? (context.mode === 'project' ? 'project' : 'global'), playbook)}
+          onBack={editor ? undefined : () => setView('detection')}
+        />
       )}
       {editor && (
-        <PlaybookEditor key={editor.revision} active={view === 'playbook'} initialPlaybook={editor.initialPlaybook} />
+        <PlaybookEditor key={editor.revision} active={view === 'playbook'} scope={editor.scope} initialPlaybook={editor.initialPlaybook} />
       )}
     </main>
   )

@@ -29,6 +29,9 @@ describe('GET /api/context', () => {
 
   async function requestContext(cwd: string) {
     const runCommand: CommandRunner = async (command, args, commandCwd) => {
+      if (command === 'git' && args.join(' ') === 'rev-parse --git-common-dir' && commandCwd === repository) {
+        return { exitCode: 0, stdout: '.git\n', stderr: '' }
+      }
       if (command !== 'git' || args.join(' ') !== 'rev-parse --show-toplevel') {
         throw new Error(`Comando inesperado: ${command} ${args.join(' ')}`)
       }

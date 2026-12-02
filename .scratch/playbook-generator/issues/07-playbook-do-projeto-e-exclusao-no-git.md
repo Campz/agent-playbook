@@ -4,13 +4,13 @@
 
 **Blocked by:** 05 (Markdown gerado e prévia)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Operações adicionar, substituir e desativar por papel inteiro; sem merge campo a campo
-- [ ] UI mostra herdado/substituído/desativado e permite reverter
-- [ ] Primeiro salvamento sem global existente cria o global, não o do projeto
-- [ ] Playbook do projeto só é criado quando há divergência
-- [ ] Markdown efetivo do projeto gerado em `.playbook/`
-- [ ] Mudanças no global se refletem no efetivo dos projetos que herdam
-- [ ] `.playbook/` adicionado ao `.git/info/exclude` uma única vez ao abrir o projeto; `.gitignore` intocado
-- [ ] Testes cobrem as operações, a reversão, a regra do primeiro salvamento e a idempotência do exclude
+- [x] Operações adicionar, substituir e desativar por papel inteiro; sem merge campo a campo
+- [x] UI mostra herdado/substituído/desativado e permite reverter
+- [x] Primeiro salvamento sem global existente cria o global, não o do projeto
+- [x] Playbook do projeto só é criado quando há divergência
+- [x] Markdown efetivo do projeto gerado em `.playbook/`
+- [x] Mudanças no global se refletem no efetivo dos projetos que herdam
+- [x] `.playbook/` adicionado ao `.git/info/exclude` uma única vez ao abrir o projeto; `.gitignore` intocado
+- [x] Testes cobrem as operações, a reversão, a regra do primeiro salvamento e a idempotência do exclude
