@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Botão "Abrir projeto…" no cabeçalho abre a janela do navegador de pastas
-- [ ] A listagem mostra apenas nomes de subpastas (nunca conteúdo de arquivos), ordenadas, com pastas ocultas escondidas por padrão e uma opção para mostrá-las
-- [ ] Pastas que são repositório git aparecem destacadas e podem ser abertas; uma subpasta de repositório abre a raiz dele
-- [ ] Breadcrumb para voltar níveis e atalhos para a pasta pessoal, pastas-mãe dos projetos recentes e projetos recentes
-- [ ] Abrir reaproveita o mesmo caminho de código da troca de projeto recente e adiciona o projeto aos recentes
-- [ ] Pastas sem permissão de leitura ou inexistentes geram mensagem clara, sem quebrar a janela
-- [ ] Testes da API cobrem a listagem (somente pastas, ocultas, marcação de repositório git, pasta sem permissão, caminho inexistente) e a abertura de uma subpasta de repositório
+- [x] Botão "Abrir projeto…" no cabeçalho abre a janela do navegador de pastas
+- [x] A listagem mostra apenas nomes de subpastas (nunca conteúdo de arquivos), ordenadas, com pastas ocultas escondidas por padrão e uma opção para mostrá-las
+- [x] Pastas que são repositório git aparecem destacadas e podem ser abertas; uma subpasta de repositório abre a raiz dele
+- [x] Breadcrumb para voltar níveis e atalhos para a pasta pessoal, pastas-mãe dos projetos recentes e projetos recentes
+- [x] Abrir reaproveita o mesmo caminho de código da troca de projeto recente e adiciona o projeto aos recentes
+- [x] Pastas sem permissão de leitura ou inexistentes geram mensagem clara, sem quebrar a janela
+- [x] Testes da API cobrem a listagem (somente pastas, ocultas, marcação de repositório git, pasta sem permissão, caminho inexistente) e a abertura de uma subpasta de repositório

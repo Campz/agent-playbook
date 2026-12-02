@@ -1,10 +1,10 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { basename } from 'node:path'
+import { basename, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import type { AppContext, RecentProject } from '../context.js'
+import type { AppContext, FolderError, FolderShortcuts, RecentProject } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
 import type { Models } from '../models.js'
 import { playbookIssues, playbookSchema } from '../playbook.js'
@@ -19,6 +19,7 @@ import { listModels } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPresetStore, createProjectPlaybookStore, defaultPlaybook, isPresetId, presetNameError } from './playbook-store.js'
 import { ensurePlaybookExcluded } from './git-exclude.js'
+import { folderError, listFolder } from './folder-browser.js'
 import { applyProjectOperationsOver, diffProjectPlaybook } from './project-operations.js'
 import type { ProjectOperations } from './project-operations.js'
 import { createRecentProjectsStore } from './recent-projects.js'
@@ -27,6 +28,15 @@ const contextInput = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('global') }),
   z.strictObject({ mode: z.literal('project'), projectPath: z.string().min(1) }),
 ])
+
+const openProjectInput = z.strictObject({ path: z.string().refine(isAbsolute) })
+
+const folderErrorStatus = {
+  invalid_path: 400,
+  folder_not_found: 404,
+  not_a_folder: 422,
+  folder_permission_denied: 403,
+} as const satisfies Record<FolderError['error'], number>
 
 export type CommandResult = {
   exitCode: number
@@ -586,36 +596,81 @@ export function createApp(dependencies: AppDependencies) {
     return c.json(await getContext())
   })
 
-  app.get('/api/projects/recent', async (c) => {
-    c.header('Cache-Control', 'no-store')
-    await getContext()
+  async function listRecentProjects() {
     const paths = await recentProjects.load()
-    const projects = await Promise.all(paths.map(async (path): Promise<RecentProject> => ({
+    return Promise.all(paths.map(async (path): Promise<RecentProject> => ({
       path,
       name: basename(path) || path,
       available: await resolveProjectRoot(path) === path,
     })))
-    return c.json(projects)
+  }
+
+  app.get('/api/projects/recent', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    await getContext()
+    return c.json(await listRecentProjects())
   })
+
+  /**
+   * Makes `directory`'s project the open one. Switching to a recent project and opening a folder
+   * from the folder browser both go through here.
+   */
+  function switchToProject(directory: string, requireRoot: boolean) {
+    return saveInOrder(async () => {
+      await getContext()
+      const project = await openProject(directory, requireRoot)
+      if (project) currentContext = Promise.resolve(project)
+      return project
+    })
+  }
 
   app.put('/api/context', async (c) => {
     const input = contextInput.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json({ error: 'invalid_context' }, 400)
-    return saveInOrder(async () => {
-      await getContext()
-      let next: AppContext = { mode: 'global' }
-      if (input.data.mode === 'project') {
-        const { projectPath } = input.data
-        if (!(await recentProjects.load()).includes(projectPath)) {
-          return c.json({ error: 'project_not_recent' }, 404)
-        }
-        const project = await openProject(projectPath, true)
-        if (!project) return c.json({ error: 'project_unavailable' }, 409)
-        next = project
-      }
-      currentContext = Promise.resolve(next)
-      return c.json(next)
-    })
+    if (input.data.mode === 'global') {
+      return saveInOrder(async () => {
+        await getContext()
+        const next: AppContext = { mode: 'global' }
+        currentContext = Promise.resolve(next)
+        return c.json(next)
+      })
+    }
+    const { projectPath } = input.data
+    if (!(await recentProjects.load()).includes(projectPath)) {
+      return c.json({ error: 'project_not_recent' }, 404)
+    }
+    const project = await switchToProject(projectPath, true)
+    if (!project) return c.json({ error: 'project_unavailable' }, 409)
+    return c.json(project)
+  })
+
+  app.get('/api/folders', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const listing = await listFolder(c.req.query('path') || home, c.req.query('hidden') === 'true')
+    if ('error' in listing) return c.json(listing, folderErrorStatus[listing.error])
+    return c.json(listing)
+  })
+
+  app.get('/api/folders/shortcuts', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    await getContext()
+    const projects = await listRecentProjects()
+    const parents = [...new Set(projects.map(({ path }) => dirname(path)))]
+      .filter((path) => path !== home)
+      .map((path) => ({ path, name: basename(path) || path }))
+    return c.json({ home: { path: home, name: basename(home) || home }, parents, projects } satisfies FolderShortcuts)
+  })
+
+  app.post('/api/projects/open', async (c) => {
+    const input = openProjectInput.safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json(folderError('invalid_path'), 400)
+    const listing = await listFolder(input.data.path, false)
+    if ('error' in listing) return c.json(listing, folderErrorStatus[listing.error])
+    const project = await switchToProject(listing.path, false)
+    if (!project) {
+      return c.json({ error: 'not_a_repository', message: 'Esta pasta não está dentro de um repositório Git.' }, 422)
+    }
+    return c.json(project)
   })
 
   const uiDirectory = fileURLToPath(new URL('../ui/', import.meta.url))

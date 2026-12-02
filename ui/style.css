@@ -209,7 +209,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 40%, var(--ok)));
   transform: rotate(45deg);
 }
-.context { min-inline-size: 0; max-inline-size: 100%; }
+.context { min-inline-size: 0; max-inline-size: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .context select { max-inline-size: min(22rem, 60vw); }
 .context-line {
   padding-block: 0.375rem 0.625rem;
@@ -473,6 +473,106 @@ main {
 .dialog h3 { margin-block-end: 1rem; }
 .dialog-form { display: grid; gap: 0.875rem; }
 
+/* ---------- Navegador de pastas ---------- */
+.dialog-wide { inline-size: min(42rem, calc(100vw - 2rem)); position: relative; }
+.dialog-wide h3 { padding-inline-end: 2.5rem; }
+.dialog-close { position: absolute; inset-block-start: 0.875rem; inset-inline-end: 0.875rem; color: var(--text-muted); }
+
+.folder-browser { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); }
+
+.folder-shortcuts { display: grid; gap: 0.625rem; }
+.folder-shortcut-group { display: grid; gap: 0.375rem; }
+.folder-shortcut-group .pane-label { padding-inline: 0; }
+.folder-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.folder-chip {
+  display: inline-flex; align-items: center; gap: 0.4375rem;
+  font: inherit; font-size: 0.8125rem; color: var(--text);
+  padding: 0.3125rem 0.625rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer; max-inline-size: 16rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.folder-chip:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
+.folder-chip-repo:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+
+.folder-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  padding-block-start: 0.75rem; border-block-start: 1px solid var(--border);
+}
+.folder-crumbs-wrap { min-inline-size: 0; flex: 1 1 auto; }
+.folder-crumbs {
+  display: flex; align-items: center; list-style: none; margin: 0; padding: 0.125rem;
+  overflow-x: auto; scrollbar-width: thin;
+  font-family: var(--mono); font-size: 0.8125rem;
+}
+.folder-crumbs li { display: inline-flex; align-items: center; white-space: nowrap; }
+.folder-crumbs li + li::before { content: '/'; color: var(--border-strong); padding-inline: 0.125rem; }
+.folder-crumbs li:nth-child(2)::before { content: none; }
+.folder-crumb {
+  font: inherit; color: var(--text-muted); background: none; border: 0;
+  padding: 0.1875rem 0.3125rem; border-radius: 4px; cursor: pointer;
+}
+.folder-crumb:hover { color: var(--text); background: var(--surface-2); }
+.folder-crumb-current { padding: 0.1875rem 0.3125rem; font-weight: 600; color: var(--text); }
+.folder-hidden-toggle {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  font-size: 0.8125rem; color: var(--text-muted); white-space: nowrap; cursor: pointer;
+}
+.folder-hidden-toggle input { accent-color: var(--accent); margin: 0; }
+
+.folder-list-wrap {
+  block-size: min(20rem, 45vh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.folder-list { list-style: none; margin: 0; padding: 0.25rem; display: grid; gap: 1px; }
+.folder-row {
+  display: flex; align-items: center; gap: 0.5rem;
+  border-radius: var(--radius-sm);
+  padding-inline-end: 0.375rem;
+}
+.folder-row:hover, .folder-row:focus-within { background: var(--surface-2); }
+.folder-row-repo { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.folder-row-repo:hover, .folder-row-repo:focus-within { background: var(--accent-soft); }
+.folder-enter {
+  flex: 1 1 auto; min-inline-size: 0;
+  display: flex; align-items: center; gap: 0.625rem;
+  font: inherit; font-size: 0.9375rem; text-align: start; color: var(--text);
+  background: none; border: 0; border-radius: var(--radius-sm);
+  padding: 0.4375rem 0.625rem; cursor: pointer;
+}
+.folder-enter:focus-visible { outline-offset: -2px; }
+.folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
+.folder-row-repo .folder-name { font-weight: 500; }
+.folder-row .badge { font-size: 0.6875rem; padding: 0.1875rem 0.4375rem; }
+.folder-open { flex: none; }
+.folder-state { display: grid; gap: 0.75rem; justify-items: center; padding: 2.5rem 1rem; text-align: center; }
+
+/* A small folder glyph drawn with CSS: body plus a tab. */
+.folder-icon {
+  position: relative; flex: none;
+  inline-size: 1rem; block-size: 0.75rem;
+  margin-block-start: 0.125rem;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+.folder-icon::before {
+  content: ''; position: absolute; inset-block-start: -0.1875rem; inset-inline-start: 0;
+  inline-size: 0.4375rem; block-size: 0.25rem; border-radius: 2px 2px 0 0;
+  background: inherit;
+}
+.folder-icon-repo { background: var(--accent); }
+.folder-icon-home { background: color-mix(in srgb, var(--ok) 70%, transparent); }
+
+.folder-footer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+}
+.folder-footer .actions { margin-inline-start: auto; }
+
 /* ---------- Orquestrador ---------- */
 .orchestrator { display: grid; gap: 1rem; max-inline-size: 52rem; }
 .agent-picker { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -551,8 +651,11 @@ main {
   .agent-row .badge { grid-column: 2; grid-row: 1; justify-self: end; }
   .agent-row .chevron { grid-column: 3; grid-row: 1 / span 2; }
   .context { inline-size: 100%; }
-  .context .inline-field { inline-size: 100%; }
+  .context .inline-field { flex: 1 1 14rem; }
   .context select { flex: 1; max-inline-size: none; }
+  .dialog-wide { padding: 1rem; }
+  .folder-toolbar { flex-wrap: wrap; }
+  .folder-list-wrap { block-size: 50vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {

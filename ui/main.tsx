@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppContext, RecentProject } from '../src/context.js'
 import { AgentsPanel } from './agent-models.js'
+import { FolderBrowser } from './folder-browser.js'
 import { OrchestratorPanel } from './orchestrator-bindings.js'
 import { PlaybookEditor } from './playbook-editor.js'
 import { PresetLibrary } from './preset-library.js'
@@ -167,6 +168,7 @@ function App() {
   const [recentError, setRecentError] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [switchError, setSwitchError] = useState<string>()
+  const [browsing, setBrowsing] = useState(false)
   const active = context.mode === 'global' || context.mode === 'project'
   const selectedPath = context.mode === 'project' ? context.projectPath : ''
 
@@ -213,6 +215,13 @@ function App() {
     }
   }
 
+  function opened(next: AppContext) {
+    setBrowsing(false)
+    setSwitchError(undefined)
+    setContext(next)
+    void refreshRecent()
+  }
+
   return (
     <>
       <header className="app-header">
@@ -234,6 +243,9 @@ function App() {
                   ))}
                 </select>
               </label>
+              <button type="button" className="btn btn-small" disabled={switching} onClick={() => setBrowsing(true)}>
+                {strings.openProject}
+              </button>
             </div>
           )}
         </div>
@@ -253,6 +265,7 @@ function App() {
       <main>
         {recentError && <p role="alert" className="alert">{strings.recentProjectsError}</p>}
         {switchError && <p role="alert" className="alert">{switchError}</p>}
+        <FolderBrowser open={browsing} onClose={() => setBrowsing(false)} onOpened={opened} />
         {active && <div inert={switching}><Workspace key={selectedPath} context={context} /></div>}
       </main>
     </>

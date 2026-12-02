@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import type { PresetError, PresetLibrary as Library } from '../src/presets.js'
+import { Dialog } from './dialog.js'
 import { PlaybookEditor } from './playbook-editor.js'
 import { strings } from './strings.js'
 
@@ -17,33 +18,6 @@ async function request(path: string, method: string, body?: unknown) {
     throw new Error(failure?.message ?? text.actionError)
   }
   return response.status === 204 ? null : response.json()
-}
-
-/** A native modal dialog: focus trap, Esc to close and backdrop come from the browser. */
-function Dialog({ open, title, onClose, children }: {
-  open: boolean
-  title: string
-  onClose: () => void
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-  return (
-    <dialog ref={ref} className="dialog" aria-labelledby={titleId} onClose={onClose}>
-      {open && (
-        <>
-          <h3 id={titleId}>{title}</h3>
-          {children}
-        </>
-      )}
-    </dialog>
-  )
 }
 
 export function PresetLibrary({ active }: { active: boolean }) {
