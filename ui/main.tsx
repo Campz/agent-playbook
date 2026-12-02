@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import type { AppContext } from '../src/context.js'
 import type { Detection } from '../src/detection.js'
 import type { Model, Models } from '../src/models.js'
+import type { Playbook } from '../src/playbook.js'
 import { AgentModels } from './agent-models.js'
 import { PlaybookEditor } from './playbook-editor.js'
+import { PresetPicker } from './preset-picker.js'
 import { strings } from './strings.js'
 import './style.css'
 
@@ -22,7 +24,7 @@ async function loadContext(): Promise<AppContext> {
   return response.json()
 }
 
-function AgentDetection() {
+function AgentDetection({ onContinue }: { onContinue?: () => void }) {
   const [state, setState] = useState<DetectionState>({ status: 'loading' })
   const detect = useCallback(async (method: 'GET' | 'POST') => {
     setState({ status: 'loading' })
@@ -83,6 +85,9 @@ function AgentDetection() {
       <button type="button" disabled={state.status === 'loading'} onClick={() => void detect('POST')}>
         {strings.detectAgain}
       </button>
+      {onContinue && state.status === 'success' && (
+        <button type="button" onClick={onContinue}>{strings.viewPresets}</button>
+      )}
       {state.status === 'success' && (
         <div className="models">
           {state.inventory === null && <p role="alert">{strings.modelsError}</p>}
@@ -102,8 +107,25 @@ function AgentDetection() {
 }
 
 function App({ context }: { context: ViewState }) {
-  const [view, setView] = useState<'detection' | 'playbook'>('detection')
-  const [editorOpened, setEditorOpened] = useState(false)
+  const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
+  const [editor, setEditor] = useState<{ revision: number; initialPlaybook?: Playbook } | null>(null)
+
+  useEffect(() => {
+    async function start() {
+      const response = await fetch('/api/playbook/global/status')
+      if (!response.ok) throw new Error(strings.playbookLoadError)
+      const status: { exists: boolean } = await response.json()
+      if (status.exists) openEditor()
+      else setView('detection')
+    }
+    // Let the editor surface load errors and preserve its existing recovery flow.
+    void start().catch(() => openEditor())
+  }, [])
+
+  function openEditor(initialPlaybook?: Playbook) {
+    setEditor((previous) => ({ revision: (previous?.revision ?? 0) + 1, initialPlaybook }))
+    setView('playbook')
+  }
 
   return (
     <main>
@@ -124,19 +146,27 @@ function App({ context }: { context: ViewState }) {
           </>
         )}
       </section>
-      <nav className="app-navigation" aria-label={strings.navigation}>
-        <button type="button" aria-pressed={view === 'detection'} onClick={() => setView('detection')}>
-          {strings.detectionTitle}
-        </button>
-        <button type="button" aria-pressed={view === 'playbook'} onClick={() => {
-          setEditorOpened(true)
-          setView('playbook')
-        }}>
-          {strings.playbookGlobal}
-        </button>
-      </nav>
-      <div hidden={view !== 'detection'}><AgentDetection /></div>
-      {editorOpened && <PlaybookEditor active={view === 'playbook'} />}
+      {editor && (
+        <nav className="app-navigation" aria-label={strings.navigation}>
+          <button type="button" aria-pressed={view === 'detection'} onClick={() => setView('detection')}>
+            {strings.detectionTitle}
+          </button>
+          <button type="button" aria-pressed={view === 'presets'} onClick={() => setView('presets')}>
+            {strings.presets}
+          </button>
+          <button type="button" aria-pressed={view === 'playbook'} onClick={() => setView('playbook')}>
+            {strings.playbookGlobal}
+          </button>
+        </nav>
+      )}
+      {view === 'loading' && <p role="status">{strings.loadingPlaybook}</p>}
+      {view === 'detection' && <AgentDetection onContinue={editor ? undefined : () => setView('presets')} />}
+      {view === 'presets' && (
+        <PresetPicker onSelect={openEditor} onBack={editor ? undefined : () => setView('detection')} />
+      )}
+      {editor && (
+        <PlaybookEditor key={editor.revision} active={view === 'playbook'} initialPlaybook={editor.initialPlaybook} />
+      )}
     </main>
   )
 }

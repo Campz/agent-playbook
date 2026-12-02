@@ -136,8 +136,8 @@ function RoleCard({ role, position, inventory, onChange, onRemove }: {
   )
 }
 
-export function PlaybookEditor({ active }: { active: boolean }) {
-  const [roles, setRoles] = useState<DraftRole[] | null>(null)
+export function PlaybookEditor({ active, initialPlaybook }: { active: boolean; initialPlaybook?: Playbook }) {
+  const [roles, setRoles] = useState<DraftRole[] | null>(initialPlaybook ?? null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [inventoryError, setInventoryError] = useState(false)
@@ -145,6 +145,7 @@ export function PlaybookEditor({ active }: { active: boolean }) {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
   useEffect(() => {
+    if (initialPlaybook) return
     const controller = new AbortController()
     async function load() {
       const response = await fetch(endpoint, { signal: controller.signal })
@@ -164,7 +165,7 @@ export function PlaybookEditor({ active }: { active: boolean }) {
       if (!controller.signal.aborted) setLoadError(strings.playbookLoadError)
     })
     return () => controller.abort()
-  }, [])
+  }, [initialPlaybook])
 
   useEffect(() => {
     if (!active) return

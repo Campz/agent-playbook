@@ -1,3 +1,5 @@
+import type { AgentId } from './detection.js'
+
 export const costTiers = ['free', 'low', 'medium', 'high'] as const
 export const capabilityTiers = ['low', 'medium', 'high'] as const
 
@@ -15,5 +17,5 @@ export type Model = {
 )
 
 export type Models = {
-  agents: { id: string; models: Model[] }[]
+  agents: { id: AgentId; models: Model[] }[]
 }

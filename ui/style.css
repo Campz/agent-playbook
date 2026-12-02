@@ -232,3 +232,62 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.preset-picker {
+  margin-block-start: 1rem;
+}
+
+main:has(.preset-picker) {
+  max-width: 68rem;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid GrayText;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.preset-card h3,
+.preset-score {
+  margin: 0 0 0.5rem;
+}
+
+.preset-card dt {
+  font-weight: 600;
+}
+
+.preset-card dd {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.preset-score meter {
+  display: block;
+  width: 100%;
+}
+
+.preset-picker button {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+.preset-card button {
+  margin-block-start: auto;
+}
+
+.detection button + button {
+  margin-inline-start: 0.75rem;
+}
+
+@media (max-width: 36rem) {
+  .preset-grid {
+    grid-template-columns: 1fr;
+  }
+}
