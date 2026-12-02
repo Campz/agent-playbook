@@ -4,12 +4,12 @@
 
 **Blocked by:** 06 (Presets e fluxo da primeira vez), 03 (Catálogo e modelos sem classificação)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Capacidade usa a escala 1 a 5 no catálogo, nas classificações do desenvolvedor, nos papéis padrão e na API/UI
-- [ ] Classificações já salvas na escala antiga (baixa/média/alta) continuam carregando, convertidas para a nova escala
-- [ ] Catálogo curado reclassificado; Opus 5.5 é escolhido pelo Agressivo onde for o mais forte
-- [ ] Modelos gratuitos não são escolhidos para Operador principal no Balanceado
-- [ ] Papel padrão pode ter esforço preferido, usado pelos presets quando o modelo suporta
-- [ ] Os presets continuam determinísticos
-- [ ] Testes cobrem a nova escala, a conversão de classificações antigas e um fixture que reproduz a tabela de referência
+- [x] Capacidade usa a escala 1 a 5 no catálogo, nas classificações do desenvolvedor, nos papéis padrão e na API/UI
+- [x] Classificações já salvas na escala antiga (baixa/média/alta) continuam carregando, convertidas para a nova escala
+- [x] Catálogo curado reclassificado; Opus 5.5 é escolhido pelo Agressivo onde for o mais forte
+- [x] Modelos gratuitos não são escolhidos para Operador principal no Balanceado
+- [x] Papel padrão pode ter esforço preferido, usado pelos presets quando o modelo suporta
+- [x] Os presets continuam determinísticos
+- [x] Testes cobrem a nova escala, a conversão de classificações antigas e um fixture que reproduz a tabela de referência

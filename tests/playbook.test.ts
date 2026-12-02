@@ -174,7 +174,7 @@ describe('playbook global', () => {
     const classification = await app.request('/api/classifications', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: 'codex', modelId: 'modelo-live', costTier: 'low', capabilityTier: 'medium' }),
+      body: JSON.stringify({ agentId: 'codex', modelId: 'modelo-live', costTier: 'low', capabilityTier: 3 }),
     })
     expect(classification.status).toBe(200)
     expect(await validation()).toEqual({ invalidAssignments })

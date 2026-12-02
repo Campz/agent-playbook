@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Preset } from '../src/presets.js'
 import { createApp } from '../src/server/app.js'
 import type { CommandRunner } from '../src/server/app.js'
+import { catalog } from '../src/server/catalog.js'
 
 describe('presets pela API', () => {
   let home: string
@@ -24,7 +25,7 @@ describe('presets pela API', () => {
     await mkdir(join(home, '.codex'))
     await writeFile(join(home, '.codex', 'models_cache.json'), JSON.stringify({
       models: [
-        { slug: 'gpt-6.2-sol', supported_reasoning_levels: [{ effort: 'xhigh' }, { effort: 'low' }] },
+        { slug: 'gpt-6.2-sol', supported_reasoning_levels: [{ effort: 'xhigh' }, { effort: 'high' }, { effort: 'low' }] },
         { slug: 'modelo-novo', supported_reasoning_levels: [{ effort: 'high' }] },
         { slug: 'sem-esforco', supported_reasoning_levels: [] },
       ],
@@ -42,19 +43,20 @@ describe('presets pela API', () => {
     return response.json()
   }
 
-  async function classify(modelId: string) {
+  async function classify(modelId: string, capabilityTier = 5) {
     const response = await app.request('/api/classifications', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: 'codex', modelId, costTier: 'free', capabilityTier: 'high' }),
+      body: JSON.stringify({ agentId: 'codex', modelId, costTier: 'free', capabilityTier }),
     })
     expect(response.status).toBe(200)
   }
 
   const codex = (modelId: string, effort: string) => ({ agentId: 'codex', modelId, effort })
+  const claude = (modelId: string, effort: string) => ({ agentId: 'claude', modelId, effort })
   const openCode = (modelId: string) => ({ agentId: 'opencode', modelId })
-  const mediumFree = openCode('opencode/deepseek-v4.1-flash-free')
-  const lowFree = openCode('opencode/flint-40b-free')
+  const deepSeekFree = openCode('opencode/deepseek-v4.1-flash-free')
+  const flintFree = openCode('opencode/flint-40b-free')
   const assignments = (preset: Preset) => Object.fromEntries(
     preset.playbook.map(({ id, assignment }) => [id, assignment]),
   )
@@ -63,22 +65,75 @@ describe('presets pela API', () => {
     const presets = await getPresets()
     expect(presets.map(({ id }) => id)).toEqual(['economic', 'balanced', 'aggressive'])
     const [economic, balanced, aggressive] = presets
-    const capable = codex('gpt-6.2-sol', 'low')
-    const aggressiveChoice = codex('gpt-6.2-sol', 'xhigh')
+    const solLow = codex('gpt-6.2-sol', 'low')
+    const fableLow = claude('claude-fable-5-2', 'low')
+    const lunaLow = codex('gpt-6-luna', 'low')
     expect(assignments(economic)).toEqual({
-      arquiteto: capable, 'operador-principal': mediumFree, 'operador-pesado': capable,
-      'operador-economico': mediumFree, auxiliar: mediumFree, 'design-system': capable,
-      'ui-ux': capable, 'telas-a-partir-de-design-pronto': mediumFree,
-      'testes-unitarios-com-cenarios-descritos': mediumFree,
+      arquiteto: fableLow, 'operador-principal': solLow, 'operador-pesado': solLow,
+      'operador-economico': lunaLow, auxiliar: deepSeekFree, 'design-system': solLow,
+      'ui-ux': fableLow, 'telas-a-partir-de-design-pronto': lunaLow,
+      'testes-unitarios-com-cenarios-descritos': deepSeekFree,
     })
     expect(assignments(balanced)).toEqual({
-      ...assignments(economic), 'operador-economico': lowFree, auxiliar: lowFree,
-      'testes-unitarios-com-cenarios-descritos': lowFree,
+      arquiteto: claude('claude-fable-5-2', 'medium'),
+      // Sem medium, low e high estão à mesma distância. O menor vence.
+      'operador-principal': solLow,
+      'operador-pesado': codex('gpt-6.2-sol', 'high'),
+      'operador-economico': lunaLow, auxiliar: flintFree, 'design-system': solLow,
+      'ui-ux': claude('claude-fable-5-2', 'medium'),
+      'telas-a-partir-de-design-pronto': codex('gpt-6-luna', 'medium'),
+      'testes-unitarios-com-cenarios-descritos': flintFree,
     })
-    expect(aggressive.playbook.map(({ assignment }) => assignment)).toEqual(Array(9).fill(aggressiveChoice))
+    expect(aggressive.playbook.map(({ assignment }) => assignment)).toEqual(
+      ['high', 'high', 'xhigh', 'medium', 'high', 'high', 'high', 'high', 'high']
+        .map((effort) => claude('claude-fable-5-2', effort)),
+    )
     expect(presets.map(({ indicator }) => indicator)).toEqual([
-      { cost: 8 / 9, capability: 22 / 9 }, { cost: 8 / 9, capability: 19 / 9 }, { cost: 2, capability: 3 },
+      { cost: 14 / 9, capability: 32 / 9 }, { cost: 14 / 9, capability: 30 / 9 }, { cost: 3, capability: 5 },
     ])
+  })
+
+  it('reproduz a tabela de referência no Balanceado e usa Opus no Agressivo', async () => {
+    const efforts = ['low', 'medium', 'high', 'xhigh']
+    // Evita que o cache do Codex substitua os esforços definidos no fixture.
+    await writeFile(join(home, '.codex', 'models_cache.json'), JSON.stringify({ models: [] }))
+    const fixture = {
+      claude: [{ id: 'claude-opus-5-5', costTier: 'high', capabilityTier: 5, efforts: ['low', 'medium', 'xhigh'] }],
+      codex: [
+        { id: 'gpt-6.2-sol', costTier: 'medium', capabilityTier: 4, efforts },
+        { id: 'gpt-6-luna', costTier: 'low', capabilityTier: 3, efforts },
+      ],
+      opencode: [{ id: 'opencode/deepseek-v4.1-flash-free', costTier: 'free', capabilityTier: 2, efforts: [] }],
+    } satisfies typeof catalog
+    const original = { ...catalog }
+    try {
+      Object.assign(catalog, fixture)
+      const [, balanced, aggressive] = await getPresets()
+      const opusMedium = claude('claude-opus-5-5', 'medium')
+      expect(assignments(balanced)).toMatchObject({
+        arquiteto: opusMedium,
+        'ui-ux': opusMedium,
+        'operador-principal': codex('gpt-6.2-sol', 'medium'),
+        'operador-pesado': codex('gpt-6.2-sol', 'high'),
+        'operador-economico': codex('gpt-6-luna', 'low'),
+        auxiliar: deepSeekFree,
+        'testes-unitarios-com-cenarios-descritos': deepSeekFree,
+      })
+      expect(aggressive.playbook.map(({ assignment }) => assignment?.modelId)).toEqual(Array(9).fill('claude-opus-5-5'))
+      // No Opus do fixture, a preferência high cai em medium e o próximo nível é xhigh.
+      expect(assignments(aggressive)['operador-pesado']).toEqual(claude('claude-opus-5-5', 'xhigh'))
+    } finally {
+      Object.assign(catalog, original)
+    }
+  })
+
+  it('exclui um modelo grátis forte do Operador principal no Balanceado', async () => {
+    await classify('modelo-novo', 4)
+    const [economic, balanced] = await getPresets()
+    expect(assignments(economic)['operador-principal']).toEqual(codex('modelo-novo', 'high'))
+    expect(assignments(balanced)['operador-principal']).toEqual(codex('gpt-6.2-sol', 'low'))
+    // O mesmo modelo é elegível mesmo no Balanceado para outro papel, se for suficiente.
+    expect(assignments(balanced)['operador-pesado']).toEqual(codex('modelo-novo', 'high'))
   })
 
   it('produz a mesma resposta em requisições consecutivas', async () => {
@@ -109,7 +164,7 @@ describe('presets pela API', () => {
     installed = new Set(['codex'])
     await classify('sem-esforco')
     const presets = await getPresets()
-    expect(assignments(presets[0]).arquiteto).toEqual(codex('gpt-6.2-sol', 'low'))
+    expect(assignments(presets[0]).arquiteto).toEqual(codex('gpt-6.2-astra', 'low'))
     const response = await app.request('/api/playbook/global', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -122,7 +177,7 @@ describe('presets pela API', () => {
     installed = new Set(['opencode'])
     for (const { playbook } of await getPresets()) {
       expect(playbook.find(({ id }) => id === 'arquiteto')).not.toHaveProperty('assignment')
-      expect(playbook.filter(({ assignment }) => assignment)).toHaveLength(5)
+      expect(playbook.filter(({ assignment }) => assignment)).toHaveLength(2)
     }
   })
 

@@ -23,7 +23,7 @@ function ClassificationForm({ agentId, model, onSave }: {
           agentId,
           modelId: model.id,
           costTier: values.get('costTier'),
-          capabilityTier: values.get('capabilityTier'),
+          capabilityTier: Number(values.get('capabilityTier')),
         }),
       })
       if (!response.ok) throw new Error(strings.classificationError)
@@ -48,7 +48,7 @@ function ClassificationForm({ agentId, model, onSave }: {
           {strings.capabilityTier}
           <select name="capabilityTier" required defaultValue="" disabled={status === 'saving'}>
             <option value="" disabled>{strings.selectTier}</option>
-            {capabilityTiers.map((tier) => <option key={tier} value={tier}>{strings.tiers[tier]}</option>)}
+            {capabilityTiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
           </select>
         </label>
         <button type="submit" disabled={status === 'saving'}>
@@ -79,7 +79,7 @@ export function AgentModels({ agentId, agentName, models, onSave }: {
               ) : (
                 <>
                   <div><dt>{strings.costTier}</dt><dd>{strings.tiers[model.costTier]}</dd></div>
-                  <div><dt>{strings.capabilityTier}</dt><dd>{strings.tiers[model.capabilityTier]}</dd></div>
+                  <div><dt>{strings.capabilityTier}</dt><dd>{model.capabilityTier}</dd></div>
                 </>
               )}
               <div>
