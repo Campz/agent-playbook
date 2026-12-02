@@ -10,14 +10,14 @@ O comportamento (APIs, regras de presets, playbook do projeto, validação, liga
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Navegação por abas: Agentes, Playbook e Orquestrador, com o seletor de projetos recentes no cabeçalho
-- [ ] Aba Agentes compacta; modelos e esforços de cada agente só aparecem sob demanda
-- [ ] Editor de playbook com lista compacta de papéis e painel de detalhe do papel selecionado; sem rolagem gigante
-- [ ] Prévia do markdown sob demanda
-- [ ] Biblioteca de presets e seletor de preset do projeto integrados à aba Playbook sem poluir o editor
-- [ ] Aba Orquestrador com seletor de agente, status, prévia da diferença e confirmação; ao trocar, oferece remover do anterior
-- [ ] Orquestradores não aparecem mais fixos embaixo das outras telas
-- [ ] Visual minimalista e consistente (tipografia, espaçamento, cores e estados), funcionando em telas largas e estreitas
-- [ ] Fluxo da primeira vez continua: detecção → editor; nenhuma API muda de comportamento; todos os testes continuam passando
+- [x] Navegação por abas: Agentes, Playbook e Orquestrador, com o seletor de projetos recentes no cabeçalho
+- [x] Aba Agentes compacta; modelos e esforços de cada agente só aparecem sob demanda
+- [x] Editor de playbook com lista compacta de papéis e painel de detalhe do papel selecionado; sem rolagem gigante
+- [x] Prévia do markdown sob demanda
+- [x] Biblioteca de presets e seletor de preset do projeto integrados à aba Playbook sem poluir o editor
+- [x] Aba Orquestrador com seletor de agente, status, prévia da diferença e confirmação; ao trocar, oferece remover do anterior
+- [x] Orquestradores não aparecem mais fixos embaixo das outras telas
+- [x] Visual minimalista e consistente (tipografia, espaçamento, cores e estados), funcionando em telas largas e estreitas
+- [x] Fluxo da primeira vez continua: detecção → editor; nenhuma API muda de comportamento; todos os testes continuam passando
