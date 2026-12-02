@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { AppContext } from '../src/context.js'
+import type { AppContext, RecentProject } from '../src/context.js'
 import type { Detection } from '../src/detection.js'
 import type { Model, Models } from '../src/models.js'
 import type { Playbook } from '../src/playbook.js'
@@ -108,14 +108,13 @@ function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; o
   )
 }
 
-function App({ context }: { context: ViewState }) {
+function Workspace({ context }: { context: AppContext }) {
   const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
   const [editor, setEditor] = useState<{ revision: number; scope: 'project' | 'global'; initialPlaybook?: Playbook } | null>(null)
   const [bindingRevision, setBindingRevision] = useState(0)
   const refreshBindings = useCallback(() => setBindingRevision((revision) => revision + 1), [])
 
   useEffect(() => {
-    if (context.mode !== 'global' && context.mode !== 'project') return
     const scope = context.mode
     const controller = new AbortController()
     function startEditor() {
@@ -145,24 +144,7 @@ function App({ context }: { context: ViewState }) {
   }
 
   return (
-    <main>
-      <h1>{strings.title}</h1>
-      <section aria-live="polite">
-        {context.mode === 'loading' && <p>{strings.loading}</p>}
-        {context.mode === 'error' && <p>{strings.error}</p>}
-        {context.mode === 'global' && <h2>{strings.globalMode}</h2>}
-        {context.mode === 'project' && (
-          <>
-            <h2>{strings.projectMode}</h2>
-            <dl>
-              <dt>{strings.repositoryRoot}</dt>
-              <dd>
-                <code>{context.projectPath}</code>
-              </dd>
-            </dl>
-          </>
-        )}
-      </section>
+    <>
       {editor && (
         <nav className="app-navigation" aria-label={strings.navigation}>
           <button type="button" aria-pressed={view === 'detection'} onClick={() => setView('detection')}>
@@ -181,7 +163,7 @@ function App({ context }: { context: ViewState }) {
           </button>
         </nav>
       )}
-      {view === 'loading' && (context.mode === 'global' || context.mode === 'project') && <p role="status">{strings.loadingPlaybook}</p>}
+      {view === 'loading' && <p role="status">{strings.loadingPlaybook}</p>}
       {view === 'detection' && (
         <AgentDetection onContinue={editor ? undefined : () => setView('presets')} onRedetect={refreshBindings} />
       )}
@@ -195,14 +177,102 @@ function App({ context }: { context: ViewState }) {
         <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope} initialPlaybook={editor.initialPlaybook} />
       )}
       <OrchestratorBindings key={`bindings-${bindingRevision}`} />
+    </>
+  )
+}
+
+function App() {
+  const [context, setContext] = useState<ViewState>({ mode: 'loading' })
+  const [recent, setRecent] = useState<RecentProject[]>([])
+  const [recentError, setRecentError] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState<string>()
+  const active = context.mode === 'global' || context.mode === 'project'
+  const selectedPath = context.mode === 'project' ? context.projectPath : ''
+
+  const refreshRecent = useCallback(async () => {
+    try {
+      const response = await fetch('/api/projects/recent')
+      if (!response.ok) throw new Error(strings.recentProjectsError)
+      setRecent(await response.json())
+      setRecentError(false)
+    } catch {
+      setRecentError(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadContext().then(setContext, () => setContext({ mode: 'error' }))
+  }, [])
+
+  useEffect(() => {
+    if (active) void refreshRecent()
+  }, [active, refreshRecent])
+
+  async function switchContext(path: string) {
+    setSwitching(true)
+    setSwitchError(undefined)
+    try {
+      const next: AppContext = path ? { mode: 'project', projectPath: path } : { mode: 'global' }
+      const response = await fetch('/api/context', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      })
+      if (!response.ok) {
+        const failure: { error?: string } | null = await response.json().catch(() => null)
+        setSwitchError(failure?.error === 'project_unavailable' ? strings.projectUnavailableError : strings.switchProjectError)
+        return
+      }
+      setContext(await response.json())
+    } catch {
+      setSwitchError(strings.switchProjectError)
+    } finally {
+      await refreshRecent()
+      setSwitching(false)
+    }
+  }
+
+  return (
+    <main>
+      <h1>{strings.title}</h1>
+      {active && (
+        <label className="recent-projects">
+          {strings.recentProjects}
+          <select value={selectedPath} disabled={switching} onChange={(event) => void switchContext(event.target.value)}>
+            <option value="">{strings.playbookGlobal}</option>
+            {selectedPath && !recent.some(({ path }) => path === selectedPath) && (
+              <option value={selectedPath}>{selectedPath}</option>
+            )}
+            {recent.map(({ path, name, available }) => (
+              <option key={path} value={path} title={path} disabled={!available}>
+                {available ? name : strings.projectUnavailable(name)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {recentError && <p role="alert">{strings.recentProjectsError}</p>}
+      {switchError && <p role="alert">{switchError}</p>}
+      <section aria-live="polite">
+        {context.mode === 'loading' && <p>{strings.loading}</p>}
+        {context.mode === 'error' && <p>{strings.error}</p>}
+        {context.mode === 'global' && <h2>{strings.globalMode}</h2>}
+        {context.mode === 'project' && (
+          <>
+            <h2>{strings.projectMode}</h2>
+            <dl>
+              <dt>{strings.repositoryRoot}</dt>
+              <dd><code>{context.projectPath}</code></dd>
+            </dl>
+          </>
+        )}
+      </section>
+      {active && <div inert={switching}><Workspace key={selectedPath} context={context} /></div>}
     </main>
   )
 }
 
 document.title = strings.title
 const root = createRoot(document.getElementById('root')!)
-root.render(<App context={{ mode: 'loading' }} />)
-void loadContext().then(
-  (context) => root.render(<App context={context} />),
-  () => root.render(<App context={{ mode: 'error' }} />),
-)
+root.render(<App />)

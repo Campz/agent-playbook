@@ -335,3 +335,15 @@ main:has(.preset-picker) {
   padding: 0.5rem 0.75rem;
   font: inherit;
 }
+.recent-projects {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-end: 1rem;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.recent-projects select {
+  font: inherit;
+  max-width: 100%;
+}
