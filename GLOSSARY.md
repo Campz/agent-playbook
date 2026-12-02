@@ -4,23 +4,23 @@ Ferramenta em que um desenvolvedor define como seu agente de IA deve delegar tra
 
 ## Language
 
-### Playbook
+### Playbook e presets
 
 **Playbook**:
 O conjunto de papéis, cada um com sua atribuição, que define como um desenvolvedor distribui trabalho entre agentes e modelos. É sempre pessoal de um desenvolvedor.
 _Avoid_: Estratégia, config, perfil
 
-**Playbook global**:
-O playbook de um desenvolvedor que vale para todos os seus projetos.
-_Avoid_: Playbook padrão, playbook base
+**Preset**:
+Um playbook com nome, criado e mantido pelo desenvolvedor na sua biblioteca pessoal (ex.: "Econômico", "Cliente X").
+_Avoid_: Template, estratégia, perfil
+
+**Preset ativo**:
+O preset que vale para todos os projetos do desenvolvedor que não escolheram outro. Sempre existe exatamente um.
+_Avoid_: Playbook global, preset padrão
 
 **Playbook do projeto**:
-O playbook de um desenvolvedor para um projeto específico, que adiciona, substitui ou desativa papéis inteiros do seu playbook global.
+O playbook efetivo de um projeto: o preset escolhido pelo projeto (ou o preset ativo, se nenhum foi escolhido) com os ajustes do projeto, que adicionam, substituem ou desativam papéis inteiros.
 _Avoid_: Override, playbook local
-
-**Preset**:
-Um playbook sugerido pronto (Balanceado, Econômico ou Agressivo), montado a partir dos agentes disponíveis, que serve de ponto de partida para customização.
-_Avoid_: Template, estratégia sugerida
 
 **Papel**:
 Uma situação de uso nomeada, com uma descrição de quando se aplica (ex.: Arquiteto, Operador principal, Testes unitários com cenários já descritos).
@@ -35,12 +35,16 @@ O vínculo de um papel com exatamente um agente, um modelo e um esforço. Varia�
 _Avoid_: Mapeamento, binding
 
 **Atribuição inválida**:
-Uma atribuição cujo agente não está mais disponível ou cujo modelo não está no catálogo.
+Uma atribuição cujo agente não está mais disponível, cujo modelo não é oferecido pelo agente ou cujo esforço o modelo não suporta.
 _Avoid_: Atribuição quebrada
 
 **Orquestrador**:
 O agente com quem o desenvolvedor conversa, que lê o playbook e delega cada parte do trabalho ao papel correspondente. Não faz parte do playbook; o mesmo playbook serve a qualquer orquestrador.
 _Avoid_: Agente principal, operador principal, coordenador
+
+**Delegado**:
+Um agente executando uma tarefa que recebeu de um orquestrador; executa a tarefa diretamente, sem ler o playbook nem delegar.
+_Avoid_: Subagente, worker
 
 ### Agentes e modelos
 
@@ -57,9 +61,5 @@ O nível de raciocínio pedido a um modelo (ex.: baixo, médio, alto), quando o 
 _Avoid_: Reasoning, thinking level
 
 **Catálogo**:
-O conhecimento do app sobre quais modelos cada agente oferece, sua faixa de custo e capacidade, e os esforços suportados.
+O conhecimento do app sobre quais modelos cada agente oferece e quais esforços cada modelo suporta. Não classifica custo nem capacidade.
 _Avoid_: Registry, lista de modelos
-
-**Modelo sem classificação**:
-Um modelo descoberto num agente mas ausente do catálogo curado; só entra em presets depois que o desenvolvedor informa sua faixa de custo e capacidade.
-_Avoid_: Modelo desconhecido, modelo novo
