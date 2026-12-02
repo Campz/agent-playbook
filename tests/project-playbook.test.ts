@@ -151,15 +151,17 @@ describe('playbook do projeto', () => {
     expect(markdown).not.toContain('## Revisão geral')
   })
 
-  it('mantém o global salvo quando o Markdown do projeto não pode ser atualizado', async () => {
+  it('salva o global e reporta o projeto cujo Markdown não pode ser atualizado', async () => {
     expect((await save('global', [review])).status).toBe(200)
     await mkdir(projectMarkdown(), { recursive: true })
 
     const response = await save('global', [design])
-    expect(response.status).toBe(500)
-    expect(await (await app.request('/api/playbook/global')).json()).toEqual([review])
+    expect(response.status).toBe(200)
+    const failed = JSON.parse(decodeURIComponent(response.headers.get('Playbook-Failed-Projects') ?? '[]'))
+    expect(failed).toEqual([{ path: repo, message: expect.any(String) }])
+    expect(await (await app.request('/api/playbook/global')).json()).toEqual([design])
     const globalMarkdown = await readFile(join(home, '.config/playbook-generator/playbook.md'), 'utf8')
-    expect(globalMarkdown).toContain('## Revisão')
+    expect(globalMarkdown).toContain('## Design')
   })
 
   it('valida atribuições do playbook efetivo e marca as inválidas no Markdown do projeto', async () => {

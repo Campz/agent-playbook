@@ -186,12 +186,58 @@ export function createApp(dependencies: AppDependencies) {
     return renderMarkdown(playbook.roles.filter(({ origin }) => origin !== 'desativado'))
   }
 
+  /** A project whose markdown could not be regenerated after a library change. */
+  type ProjectUpdateFailure = { path: string; message: string }
+
   /**
-   * Regenerates the markdown affected by a library change, then runs the commit that makes it:
-   * the global markdown when the preset ativo changes, and the open project's markdown when its
-   * base preset (chosen, or the ativo) changes. Markdown is restored if the commit fails.
+   * The projects whose markdown a library change can reach: the open project and every recent
+   * project that is still available. Only projects that already have `.playbook/` are returned.
    */
-  async function commitPresetChange(change: PresetChange, commit: () => Promise<void>): Promise<PlaybookError | undefined> {
+  async function projectsWithPlaybook() {
+    const context = await getContext()
+    const paths = new Set(await recentProjects.load())
+    if (context.mode === 'project') paths.add(context.projectPath)
+    const projects = await Promise.all([...paths].map(async (path) => {
+      try {
+        if (await resolveProjectRoot(path) !== path) return undefined
+        const project = createProjectPlaybookStore(path)
+        return await project.exists() ? { path, project } : undefined
+      } catch {
+        return undefined
+      }
+    }))
+    return projects.filter((entry) => entry !== undefined)
+  }
+
+  /** The project's markdown after the change, or undefined when the change does not reach it. */
+  async function markdownAfterChange(project: ReturnType<typeof createProjectPlaybookStore>, change: PresetChange) {
+    const chosenId = await project.loadChoice()
+    const base = await resolveBase(chosenId, change)
+    if (base && 'error' in base) return base
+    const affected = base !== undefined && (
+      base.preset.id === change.preset?.id
+      || (base.usesActive && change.activeId !== undefined)
+      || (chosenId !== undefined && chosenId === change.removedId))
+    if (!affected) return
+    const operations = await project.load()
+    if (!Array.isArray(operations)) return operations
+    return projectMarkdown(describeProject(base, operations))
+  }
+
+  function failureMessage(error: unknown) {
+    if (error instanceof Error) return error.message
+    if (typeof error === 'object' && error !== null && 'error' in error) return String(error.error)
+    return String(error)
+  }
+
+  /**
+   * Runs the commit of a library change and regenerates the markdown it affects: the global
+   * markdown when the preset ativo changes (restored if the commit fails), and the markdown of
+   * every project with `.playbook/` whose base preset (chosen, or the ativo) changes. A project
+   * that cannot be regenerated is reported and does not fail the change.
+   */
+  async function commitPresetChange(change: PresetChange, commit: () => Promise<void>):
+    Promise<PlaybookError | ProjectUpdateFailure[]> {
     let activeChanges = change.activeId !== undefined
     if (!activeChanges && change.preset) {
       const library = await presets.library()
@@ -205,35 +251,38 @@ export function createApp(dependencies: AppDependencies) {
       if (active) globalMarkdown = await renderMarkdown(active.preset.roles)
     }
 
-    const project = await getProjectStore()
-    let markdownForProject: string | undefined
-    if (project && await project.exists()) {
-      const chosenId = await project.loadChoice()
-      const base = await resolveBase(chosenId, change)
-      if (base && 'error' in base) return base
-      const affected = base !== undefined && (
-        base.preset.id === change.preset?.id
-        || (base.usesActive && change.activeId !== undefined)
-        || (chosenId !== undefined && chosenId === change.removedId))
-      if (affected) {
-        const operations = await project.load()
-        if (!Array.isArray(operations)) return operations
-        markdownForProject = await projectMarkdown(describeProject(base, operations))
+    const failures: ProjectUpdateFailure[] = []
+    const updates: { path: string; save: () => Promise<void> }[] = []
+    for (const { path, project } of await projectsWithPlaybook()) {
+      try {
+        const markdown = await markdownAfterChange(project, change)
+        if (markdown === undefined) continue
+        if (typeof markdown !== 'string') failures.push({ path, message: failureMessage(markdown) })
+        else updates.push({ path, save: () => project.saveMarkdown(markdown, async () => {}) })
+      } catch (error) {
+        failures.push({ path, message: failureMessage(error) })
       }
     }
 
-    let save = commit
-    if (globalMarkdown !== undefined) {
-      const markdown = globalMarkdown
-      const inner = save
-      save = () => presets.saveMarkdown(markdown, inner)
+    if (globalMarkdown === undefined) await commit()
+    else await presets.saveMarkdown(globalMarkdown, commit)
+
+    for (const { path, save } of updates) {
+      try {
+        await save()
+      } catch (error) {
+        failures.push({ path, message: failureMessage(error) })
+      }
     }
-    if (project && markdownForProject !== undefined) {
-      const markdown = markdownForProject
-      const inner = save
-      save = () => project.saveMarkdown(markdown, inner)
-    }
-    await save()
+    return failures
+  }
+
+  /**
+   * Projects that could not be regenerated are reported in the `Playbook-Failed-Projects`
+   * header, a URI-encoded JSON list of { path, message }, so response bodies keep their shape.
+   */
+  function reportFailures(c: Context, failures: ProjectUpdateFailure[]) {
+    if (failures.length) c.header('Playbook-Failed-Projects', encodeURIComponent(JSON.stringify(failures)))
   }
 
   async function createFirstPreset(preset: Preset) {
@@ -327,8 +376,10 @@ export function createApp(dependencies: AppDependencies) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
     return saveInOrder(async () => {
-      const error = await saveGlobal(result.data)
-      return error ? c.json(error, 500) : c.json(result.data)
+      const saved = await saveGlobal(result.data)
+      if (!Array.isArray(saved)) return c.json(saved, 500)
+      reportFailures(c, saved)
+      return c.json(result.data)
     })
   })
 
@@ -343,8 +394,9 @@ export function createApp(dependencies: AppDependencies) {
     return saveInOrder(async () => {
       const base = await resolveBase(await project.loadChoice())
       if (!base) {
-        const error = await saveGlobal(result.data)
-        if (error) return c.json(error, 500)
+        const saved = await saveGlobal(result.data)
+        if (!Array.isArray(saved)) return c.json(saved, 500)
+        reportFailures(c, saved)
         const created = await loadProject()
         if (!created || 'error' in created) return c.json(created ?? { error: 'project_not_found' }, 500)
         return c.json({ ...created, createdGlobal: true } satisfies ProjectPlaybookSave)
@@ -444,8 +496,9 @@ export function createApp(dependencies: AppDependencies) {
       }
       const preset = presets.create(input?.name as string, roles)
       if (library.presets.length === 0) {
-        const error = await createFirstPreset(preset)
-        if (error) return c.json(error, 500)
+        const saved = await createFirstPreset(preset)
+        if (!Array.isArray(saved)) return c.json(saved, 500)
+        reportFailures(c, saved)
       } else {
         await presets.writePreset(preset)
       }
@@ -464,7 +517,9 @@ export function createApp(dependencies: AppDependencies) {
       const nameError = presetNameError(input?.name, library.presets, preset.id)
       if (nameError) return presetError(c, nameError)
       const renamed = { ...preset, name: (input?.name as string).trim() }
-      await presets.writePreset(renamed)
+      const saved = await commitPresetChange({ preset: renamed }, () => presets.writePreset(renamed))
+      if (!Array.isArray(saved)) return c.json(saved, 500)
+      reportFailures(c, saved)
       return c.json(renamed)
     })
   })
@@ -480,8 +535,9 @@ export function createApp(dependencies: AppDependencies) {
       if (!preset) return presetError(c, presetNotFound)
       if ('error' in preset) return c.json(preset, 500)
       const updated = { ...preset, roles: result.data }
-      const error = await commitPresetChange({ preset: updated }, () => presets.writePreset(updated))
-      if (error) return c.json(error, 500)
+      const saved = await commitPresetChange({ preset: updated }, () => presets.writePreset(updated))
+      if (!Array.isArray(saved)) return c.json(saved, 500)
+      reportFailures(c, saved)
       return c.json(updated.roles)
     })
   })
@@ -495,8 +551,9 @@ export function createApp(dependencies: AppDependencies) {
       if (library.activeId === id) {
         return presetError(c, { error: 'active_preset_delete', message: 'O preset ativo não pode ser apagado. Ative outro preset antes.' })
       }
-      const error = await commitPresetChange({ removedId: id }, () => presets.remove(id))
-      if (error) return c.json(error, 500)
+      const saved = await commitPresetChange({ removedId: id }, () => presets.remove(id))
+      if (!Array.isArray(saved)) return c.json(saved, 500)
+      reportFailures(c, saved)
       return c.body(null, 204)
     })
   })
@@ -507,8 +564,9 @@ export function createApp(dependencies: AppDependencies) {
       const preset = typeof input?.id === 'string' ? await findPreset(input.id) : undefined
       if (!preset) return presetError(c, presetNotFound)
       if ('error' in preset) return c.json(preset, 500)
-      const error = await commitPresetChange({ activeId: preset.id }, () => presets.writeActive(preset.id))
-      if (error) return c.json(error, 500)
+      const saved = await commitPresetChange({ activeId: preset.id }, () => presets.writeActive(preset.id))
+      if (!Array.isArray(saved)) return c.json(saved, 500)
+      reportFailures(c, saved)
       const library = await presets.library()
       return 'error' in library ? c.json(library, 500) : c.json(library)
     })

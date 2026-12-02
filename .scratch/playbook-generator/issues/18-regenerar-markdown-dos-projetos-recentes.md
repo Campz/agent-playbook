@@ -4,12 +4,12 @@
 
 **Blocked by:** 17 (Preset por projeto)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Editar ou renomear um preset regenera o markdown de todos os projetos recentes com `.playbook/` que o escolheram
-- [ ] Trocar o preset ativo regenera o markdown dos projetos recentes com `.playbook/` que usam o ativo
-- [ ] Apagar um preset regenera o markdown dos projetos recentes que o escolheram, já com o fallback para o ativo
-- [ ] Projetos recentes sem `.playbook/` não ganham arquivos novos
-- [ ] Projetos recentes indisponíveis (caminho apagado ou que não é mais repositório git) são ignorados sem erro
-- [ ] A regeneração usa o mesmo código da regeneração do projeto aberto, incluindo validação de atribuições
-- [ ] Testes cobrem os três gatilhos com dois ou mais projetos recentes, o projeto sem `.playbook/` e o projeto indisponível
+- [x] Editar ou renomear um preset regenera o markdown de todos os projetos recentes com `.playbook/` que o escolheram
+- [x] Trocar o preset ativo regenera o markdown dos projetos recentes com `.playbook/` que usam o ativo
+- [x] Apagar um preset regenera o markdown dos projetos recentes que o escolheram, já com o fallback para o ativo
+- [x] Projetos recentes sem `.playbook/` não ganham arquivos novos
+- [x] Projetos recentes indisponíveis (caminho apagado ou que não é mais repositório git) são ignorados sem erro
+- [x] A regeneração usa o mesmo código da regeneração do projeto aberto, incluindo validação de atribuições
+- [x] Testes cobrem os três gatilhos com dois ou mais projetos recentes, o projeto sem `.playbook/` e o projeto indisponível
