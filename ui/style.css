@@ -31,3 +31,29 @@ dd {
   margin: 0.5rem 0 0;
   overflow-wrap: anywhere;
 }
+
+.detection {
+  margin-block-start: 1rem;
+}
+
+.detection table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.detection th,
+.detection td {
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  text-align: start;
+}
+
+.detection tbody tr {
+  border-top: 1px solid GrayText;
+}
+
+.detection button {
+  margin-block-start: 1rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}

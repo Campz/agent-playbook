@@ -2,6 +2,8 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { fileURLToPath } from 'node:url'
 import type { AppContext } from '../context.js'
+import type { DetectedAgent } from '../detection.js'
+import { agentAdapters } from './agents.js'
 
 export type CommandResult = {
   exitCode: number
@@ -13,6 +15,7 @@ export type CommandRunner = (
   command: string,
   args: string[],
   cwd: string,
+  timeoutMs?: number,
 ) => Promise<CommandResult>
 
 export type AppDependencies = {
@@ -23,6 +26,23 @@ export type AppDependencies = {
 
 export function createApp({ cwd, runCommand }: AppDependencies) {
   const app = new Hono()
+  let detection: Promise<DetectedAgent[]> | undefined
+
+  function detectAgents() {
+    return Promise.all(agentAdapters.map((adapter) => adapter.detect({ cwd, runCommand })))
+  }
+
+  app.get('/api/detection', async (c) => {
+    detection ??= detectAgents()
+    c.header('Cache-Control', 'no-store')
+    return c.json({ agents: await detection })
+  })
+
+  app.post('/api/detection', async (c) => {
+    detection = detectAgents()
+    c.header('Cache-Control', 'no-store')
+    return c.json({ agents: await detection })
+  })
 
   app.get('/api/context', async (c) => {
     const result = await runCommand('git', ['rev-parse', '--show-toplevel'], cwd)

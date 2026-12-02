@@ -1,9 +1,15 @@
+import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppContext } from '../src/context.js'
+import type { Detection } from '../src/detection.js'
 import { strings } from './strings.js'
 import './style.css'
 
 type ViewState = AppContext | { mode: 'loading' } | { mode: 'error' }
+type DetectionState =
+  | { status: 'loading' }
+  | { status: 'success'; detection: Detection }
+  | { status: 'error' }
 
 async function loadContext(): Promise<AppContext> {
   const response = await fetch('/api/context')
@@ -11,6 +17,57 @@ async function loadContext(): Promise<AppContext> {
     throw new Error(strings.error)
   }
   return response.json()
+}
+
+function AgentDetection() {
+  const [state, setState] = useState<DetectionState>({ status: 'loading' })
+  const detect = useCallback(async (method: 'GET' | 'POST') => {
+    setState({ status: 'loading' })
+    try {
+      const response = await fetch('/api/detection', { method })
+      if (!response.ok) throw new Error(strings.detectionError)
+      setState({ status: 'success', detection: await response.json() })
+    } catch {
+      setState({ status: 'error' })
+    }
+  }, [])
+
+  useEffect(() => {
+    void detect('GET')
+  }, [detect])
+
+  return (
+    <section className="detection" aria-labelledby="detection-title">
+      <h2 id="detection-title">{strings.detectionTitle}</h2>
+      <div aria-live="polite">
+        {state.status === 'loading' && <p>{strings.detecting}</p>}
+        {state.status === 'error' && <p>{strings.detectionError}</p>}
+        {state.status === 'success' && (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{strings.agent}</th>
+                <th scope="col">{strings.status}</th>
+                <th scope="col">{strings.version}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.detection.agents.map((agent) => (
+                <tr key={agent.id}>
+                  <th scope="row">{agent.name}</th>
+                  <td>{agent.installed ? strings.installed : strings.notInstalled}</td>
+                  <td>{agent.version ?? (agent.installed ? strings.unknownVersion : strings.noVersion)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <button type="button" disabled={state.status === 'loading'} onClick={() => void detect('POST')}>
+        {strings.detectAgain}
+      </button>
+    </section>
+  )
 }
 
 function App({ context }: { context: ViewState }) {
@@ -33,6 +90,7 @@ function App({ context }: { context: ViewState }) {
           </>
         )}
       </section>
+      <AgentDetection />
     </main>
   )
 }

@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (Esqueleto do app: abrir no modo projeto ou global)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Um adaptador por agente, com interface comum, implementa a detecção
-- [ ] Agente cuja execução falha (ex.: shim quebrado) é reportado como não instalado
-- [ ] A API retorna agentes detectados com versão; a UI os exibe
-- [ ] Ação de refazer detecção na UI e na API
-- [ ] Testes cobrem: todos instalados, só um instalado, shim quebrado
+- [x] Um adaptador por agente, com interface comum, implementa a detecção
+- [x] Agente cuja execução falha (ex.: shim quebrado) é reportado como não instalado
+- [x] A API retorna agentes detectados com versão; a UI os exibe
+- [x] Ação de refazer detecção na UI e na API
+- [x] Testes cobrem: todos instalados, só um instalado, shim quebrado
