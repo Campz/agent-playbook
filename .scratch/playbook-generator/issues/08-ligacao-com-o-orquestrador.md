@@ -4,13 +4,13 @@
 
 **Blocked by:** 05 (Markdown gerado e prévia)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Status por orquestrador: instalado, ausente ou desatualizado
-- [ ] Pré-visualização do diff antes de qualquer escrita fora do repo
-- [ ] Nenhuma escrita fora do repo sem a chamada de confirmação
-- [ ] Bloco entre marcadores; conteúdo fora dos marcadores preservado
-- [ ] Instalar duas vezes não altera o arquivo; desatualizado é atualizado entre os marcadores
-- [ ] Remoção apaga só o bloco
-- [ ] Nenhum arquivo de instrução por projeto é escrito
-- [ ] Testes cobrem instalação, idempotência, atualização, remoção e ausência de escrita sem confirmação
+- [x] Status por orquestrador: instalado, ausente ou desatualizado
+- [x] Pré-visualização do diff antes de qualquer escrita fora do repo
+- [x] Nenhuma escrita fora do repo sem a chamada de confirmação
+- [x] Bloco entre marcadores; conteúdo fora dos marcadores preservado
+- [x] Instalar duas vezes não altera o arquivo; desatualizado é atualizado entre os marcadores
+- [x] Remoção apaga só o bloco
+- [x] Nenhum arquivo de instrução por projeto é escrito
+- [x] Testes cobrem instalação, idempotência, atualização, remoção e ausência de escrita sem confirmação

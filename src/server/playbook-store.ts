@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import type { z } from 'zod'
 import { playbookIssues, playbookSchema } from '../playbook.js'
@@ -41,6 +41,7 @@ function createPlaybookFiles(directory: string) {
   }
 
   return {
+    markdownPath: markdownTarget,
     async load<T>(schema: z.ZodType<T>, error: 'invalid_playbook_file' | 'invalid_project_playbook_file'):
       Promise<T | PlaybookError | undefined> {
       const contents = await readFile(yamlTarget, 'utf8').catch(whenMissing)
@@ -76,10 +77,11 @@ export function defaultPlaybook(): Playbook {
 }
 
 export function createPlaybookStore(home: string) {
-  const directory = join(home, '.config', 'playbook-generator')
+  const directory = resolve(home, '.config', 'playbook-generator')
   const files = createPlaybookFiles(directory)
   const loadSaved = () => files.load(playbookSchema, 'invalid_playbook_file')
   return {
+    markdownPath: files.markdownPath,
     async exists() {
       return Boolean(await stat(join(directory, 'playbook.yaml')).catch(whenMissing))
     },
