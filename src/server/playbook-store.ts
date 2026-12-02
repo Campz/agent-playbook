@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { playbookIssues, playbookSchema } from '../playbook.js'
 import type { Playbook, PlaybookError } from '../playbook.js'
 import { defaultRoles } from './default-roles.js'
 
 export function createPlaybookStore(home: string) {
-  const directory = join(home, '.config', 'playbook-generator')
+  const directory = resolve(home, '.config', 'playbook-generator')
   const target = join(directory, 'playbook.yaml')
   const markdownTarget = join(directory, 'playbook.md')
   let pendingSave = Promise.resolve()
@@ -46,6 +46,7 @@ export function createPlaybookStore(home: string) {
   }
 
   return {
+    markdownPath: markdownTarget,
     async exists() {
       try {
         await stat(target)

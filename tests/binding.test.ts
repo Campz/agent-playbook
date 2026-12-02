@@ -1,0 +1,153 @@
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { BindingAction, BindingPreview, OrchestratorBinding } from '../src/binding.js'
+import { createApp } from '../src/server/app.js'
+
+describe('ligação com o orquestrador', () => {
+  const start = '<!-- playbook-generator:start -->'
+  const end = '<!-- playbook-generator:end -->'
+  let root: string
+  let home: string
+  let cwd: string
+  let app: ReturnType<typeof createApp>
+  const path = () => join(home, '.claude', 'CLAUDE.md')
+  const block = () => [
+    start,
+    'If the current project has a `.playbook/playbook.md` file, read and follow it.',
+    `Otherwise, read and follow the global playbook at "${join(home, '.config', 'playbook-generator', 'playbook.md')}".`,
+    end,
+  ].join('\n')
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'playbook-binding-'))
+    home = join(root, 'home')
+    cwd = join(root, 'project')
+    await Promise.all([mkdir(home), mkdir(cwd)])
+    execFileSync('git', ['init', '--quiet', '--template='], { cwd, env: { ...process.env, HOME: home } })
+    app = createApp({
+      home,
+      cwd,
+      runCommand: async (command) => ({
+        exitCode: command === 'codex' ? 1 : 0,
+        stdout: '2.4.3',
+        stderr: '',
+      }),
+    })
+  })
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  async function statuses(): Promise<OrchestratorBinding[]> {
+    const response = await app.request('/api/binding')
+    expect(response.status).toBe(200)
+    return (await response.json()).agents
+  }
+
+  async function preview(action: BindingAction, id = 'claude'): Promise<BindingPreview> {
+    const response = await app.request(`/api/binding/${id}/preview?action=${action}`)
+    expect(response.status).toBe(200)
+    return response.json()
+  }
+
+  function confirm(action: BindingAction, token: string, id = 'claude') {
+    return app.request(`/api/binding/${id}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token }),
+    })
+  }
+
+  it.each(['Instruções do usuário', 'Instruções do usuário\r\n\r\n'])(
+    'instala, preserva os bytes anteriores e restaura o conteúdo na remoção (%j)',
+    async (original) => {
+      await mkdir(dirname(path()))
+      await writeFile(path(), original)
+      expect((await statuses())[0].status).toBe('missing')
+      const installation = await preview('install')
+      const eol = original.includes('\r\n') ? '\r\n' : '\n'
+      const addition = eol.repeat(2) + block().replaceAll('\n', eol)
+      expect(installation.change).toEqual({
+        offset: Buffer.byteLength(original), removed: '', added: addition, encoding: 'utf8',
+      })
+      expect(installation.createsFile).toBe(false)
+      expect(await readFile(path(), 'utf8')).toBe(original)
+      expect((await confirm('install', installation.token)).status).toBe(200)
+      expect((await statuses())[0].status).toBe('installed')
+      expect(await readFile(path(), 'utf8')).toBe(original + addition)
+      const installedFile = await stat(path())
+      const repeated = await preview('install')
+      expect(repeated.change).toBeNull()
+      expect((await confirm('install', repeated.token)).status).toBe(200)
+      expect((await stat(path())).ino).toBe(installedFile.ino)
+      expect(await readFile(path(), 'utf8')).toBe(original + addition)
+
+      const removal = await preview('remove')
+      expect(removal.change).toEqual({
+        offset: Buffer.byteLength(original), removed: addition, added: '', encoding: 'utf8',
+      })
+      expect(await readFile(path(), 'utf8')).toBe(original + addition)
+      expect((await confirm('remove', removal.token)).status).toBe(200)
+      expect((await statuses())[0].status).toBe('missing')
+      expect(await readFile(path(), 'utf8')).toBe(original)
+      expect(await readdir(cwd)).toEqual(['.git'])
+    },
+  )
+
+  it('altera os bytes entre marcadores e mantém o conteúdo ao redor', async () => {
+    await mkdir(dirname(path()))
+    const before = Buffer.concat([Buffer.from([0xff]), Buffer.from('\n\n')])
+    const after = '\n\nInstruções finais.\n'
+    await writeFile(path(), Buffer.concat([before, Buffer.from(`${start}\nVersão anterior.\n${end}${after}`)]))
+    expect((await statuses())[0].status).toBe('outdated')
+    const update = await preview('install')
+    expect(update.change).toEqual({
+      offset: before.length + start.length,
+      removed: '\nVersão anterior.\n',
+      added: block().slice(start.length, -end.length),
+      encoding: 'utf8',
+    })
+    expect((await confirm('install', update.token)).status).toBe(200)
+    expect(await readFile(path())).toEqual(Buffer.concat([before, Buffer.from(block() + after)]))
+    const removal = await preview('remove')
+    expect((await confirm('remove', removal.token)).status).toBe(200)
+    expect(await readFile(path())).toEqual(Buffer.concat([before, Buffer.from(after)]))
+    expect(await readdir(cwd)).toEqual(['.git'])
+  })
+
+  it('lista somente orquestradores detectados e cria o arquivo e o diretório só após confirmação', async () => {
+    const openCode = join(home, '.config', 'opencode', 'AGENTS.md')
+    expect(await statuses()).toEqual([
+      { id: 'claude', name: 'Claude Code', path: path(), status: 'missing' },
+      { id: 'opencode', name: 'OpenCode', path: openCode, status: 'missing' },
+    ])
+    const installation = await preview('install', 'opencode')
+    expect(installation.createsFile).toBe(true)
+    expect(await readdir(home)).toEqual([])
+    expect((await confirm('install', 'sem-prévia', 'opencode')).status).toBe(409)
+    expect(await readdir(home)).toEqual([])
+    expect((await confirm('install', installation.token, 'opencode')).status).toBe(200)
+    expect(await readFile(openCode, 'utf8')).toBe(block())
+    expect(await readdir(cwd)).toEqual(['.git'])
+  })
+
+  it('rejeita confirmação após edição externa e preserva a edição', async () => {
+    const installation = await preview('install')
+    await mkdir(dirname(path()))
+    await writeFile(path(), 'Conteúdo alterado depois da prévia.\n')
+    expect((await confirm('install', installation.token)).status).toBe(409)
+    expect(await readFile(path(), 'utf8')).toBe('Conteúdo alterado depois da prévia.\n')
+  })
+
+  it('rejeita a alteração de marcadores incompletos', async () => {
+    await mkdir(dirname(path()))
+    await writeFile(path(), `${start}\nInstruções sem marcador final.\n`)
+    expect((await statuses())[0].status).toBe('outdated')
+    expect((await app.request('/api/binding/claude/preview?action=install')).status).toBe(409)
+    expect(await readFile(path(), 'utf8')).toBe(`${start}\nInstruções sem marcador final.\n`)
+  })
+})

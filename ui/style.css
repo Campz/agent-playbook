@@ -300,3 +300,30 @@ main:has(.preset-picker) {
     grid-template-columns: 1fr;
   }
 }
+
+.orchestrator-bindings {
+  margin-block-start: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.orchestrator-bindings > div + div {
+  margin-block-start: 1rem;
+  border-block-start: 1px solid GrayText;
+}
+
+.orchestrator-bindings pre {
+  max-block-size: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.binding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.binding-actions button {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
