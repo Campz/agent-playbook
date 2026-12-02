@@ -4,10 +4,10 @@
 
 **Blocked by:** 05 (Markdown gerado e prévia)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Atribuição com agente não detectado é marcada como inválida
-- [ ] Atribuição com modelo fora do catálogo é marcada como inválida
-- [ ] UI destaca as atribuições inválidas
-- [ ] Markdown gerado mesmo com atribuições inválidas, marcando-as
-- [ ] Testes cobrem os dois tipos de invalidez e o markdown resultante
+- [x] Atribuição com agente não detectado é marcada como inválida
+- [x] Atribuição com modelo fora do catálogo é marcada como inválida
+- [x] UI destaca as atribuições inválidas
+- [x] Markdown gerado mesmo com atribuições inválidas, marcando-as
+- [x] Testes cobrem os dois tipos de invalidez e o markdown resultante

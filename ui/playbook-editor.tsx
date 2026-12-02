@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Detection, DetectedAgent } from '../src/detection.js'
 import type { Models } from '../src/models.js'
 import type { Playbook, PlaybookError, PlaybookIssue, Role } from '../src/playbook.js'
+import { invalidAssignmentReason } from '../src/playbook-validation.js'
 import { strings } from './strings.js'
 
 type DraftRole = Omit<Role, 'assignment'> & { assignment?: Partial<NonNullable<Role['assignment']>> }
@@ -74,6 +75,8 @@ function RoleCard({ role, position, inventory, onChange, onRemove }: {
   onRemove: () => void
 }) {
   const { assignment } = role
+  const invalidReason = inventory && invalidAssignmentReason(assignment, inventory.models)
+  const warningId = `assignment-warning-${role.id}`
   const agent = inventory?.agents.find(({ id }) => id === assignment?.agentId)
   const models = inventory?.models.agents.find(({ id }) => id === agent?.id)?.models ?? []
   const model = models.find(({ id }) => id === assignment?.modelId)
@@ -87,8 +90,9 @@ function RoleCard({ role, position, inventory, onChange, onRemove }: {
   }
 
   return (
-    <fieldset className="role-card">
+    <fieldset className={invalidReason ? 'role-card role-card-invalid' : 'role-card'} aria-describedby={invalidReason ? warningId : undefined}>
       <legend>{role.name.trim() || strings.unnamedRole(position)}</legend>
+      {invalidReason && <p className="assignment-warning" id={warningId}>{strings.invalidAssignment[invalidReason]}</p>}
       <label>
         {strings.roleName}
         <input value={role.name} onChange={(event) => onChange({ ...role, name: event.target.value })} />

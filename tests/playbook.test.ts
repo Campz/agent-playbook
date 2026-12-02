@@ -76,6 +76,13 @@ describe('playbook global', () => {
   })
 
   it('gera e atualiza o Markdown global com os comandos e as regras de delegação', async () => {
+    app = createApp({
+      home,
+      cwd: home,
+      runCommand: async (_command, args) => args[0] === '--version'
+        ? { exitCode: 0, stdout: '1.2.3', stderr: '' }
+        : { exitCode: 1, stdout: '', stderr: '' },
+    })
     const assignedRoles = [
       {
         id: 'arquitetura', name: 'Arquitetura', whenToUse: 'Desenhe a solução.\n\nConsidere as integrações.',
@@ -87,7 +94,7 @@ describe('playbook global', () => {
       },
       {
         id: 'levantamento', name: 'Levantamento', whenToUse: 'Localize os usos de uma função.',
-        assignment: { agentId: 'opencode', modelId: 'opencode/flint-40b-free#fast' },
+        assignment: { agentId: 'opencode', modelId: 'opencode/flint-40b-free' },
       },
     ]
     expect((await save([...assignedRoles, role])).status).toBe(200)
@@ -99,19 +106,83 @@ describe('playbook global', () => {
     for (const command of [
       'claude -p --model claude-opus-5-5 --effort high "<task>"',
       'codex exec -m gpt-6.2-sol -c model_reasoning_effort=medium "<task>"',
-      'opencode run -m opencode/flint-40b-free#fast "<task>"',
+      'opencode run -m opencode/flint-40b-free "<task>"',
     ]) {
       expect(markdown).toContain('```sh\n' + command + '\n```')
     }
     expect(markdown).toContain('If you are Claude Code, use your native subagent mechanism with model claude-opus-5-5 and effort high.')
     expect(markdown).toContain('If you are Codex, use your native subagent mechanism with model gpt-6.2-sol and effort medium.')
-    expect(markdown).toContain('If you are OpenCode, use your native subagent mechanism with model opencode/flint-40b-free#fast.')
+    expect(markdown).toContain('If you are OpenCode, use your native subagent mechanism with model opencode/flint-40b-free.')
     expect(markdown).toContain(`${role.whenToUse}\n\nDo this work yourself.`)
     expect(markdown).toContain('Delegate one task at a time in the same working directory.')
     expect(markdown).toContain('If a delegation fails, do the work yourself and tell the developer which role failed.')
 
     expect((await save([role])).status).toBe(200)
     expect(await readFile(markdownPath(), 'utf8')).not.toContain('Arquitetura')
+  })
+
+  it('preserva atribuições inválidas no YAML e usa o inventário atual para validar e gerar Markdown', async () => {
+    let claudeInstalled = false
+    app = createApp({
+      home,
+      cwd: home,
+      runCommand: async (command, args) => args[0] === '--version'
+        && (command === 'codex' || (command === 'claude' && claudeInstalled))
+        ? { exitCode: 0, stdout: '1.2.3', stderr: '' }
+        : { exitCode: 1, stdout: '', stderr: '' },
+    })
+    await mkdir(join(home, '.codex'))
+    await writeFile(join(home, '.codex', 'models_cache.json'), JSON.stringify({
+      models: [
+        { slug: 'gpt-6.2-sol', supported_reasoning_levels: [{ effort: 'low' }] },
+        { slug: 'modelo-live', supported_reasoning_levels: [{ effort: 'medium' }] },
+      ],
+    }))
+    const playbook = [
+      { ...role, id: 'sem-agente', name: 'Sem agente', assignment: { agentId: 'claude', modelId: 'claude-opus-5-5', effort: 'high' } },
+      { ...role, id: 'sem-modelo', name: 'Sem modelo', assignment: { agentId: 'codex', modelId: 'claude-opus-5-5', effort: 'low' } },
+      { ...role, id: 'sem-esforco', name: 'Sem esforço', assignment: { agentId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' } },
+      { ...role, id: 'catalogo', name: 'Catálogo', assignment: { agentId: 'codex', modelId: 'gpt-6.2-sol', effort: 'low' } },
+      { ...role, id: 'live', name: 'Live', assignment: { agentId: 'codex', modelId: 'modelo-live', effort: 'medium' } },
+      role,
+    ]
+    const invalidAssignments = [
+      { roleId: 'sem-agente', reason: 'agent_not_detected' },
+      { roleId: 'sem-modelo', reason: 'model_unavailable' },
+      { roleId: 'sem-esforco', reason: 'unsupported_effort' },
+    ]
+    async function validation() {
+      const response = await app.request('/api/playbook/global/validation')
+      expect(response.status).toBe(200)
+      return response.json()
+    }
+
+    expect((await save(playbook)).status).toBe(200)
+    expect(parse(await readFile(yamlPath(), 'utf8'))).toEqual(playbook)
+    expect(await validation()).toEqual({ invalidAssignments })
+
+    const markdown = await readFile(markdownPath(), 'utf8')
+    const sections = markdown.split('\n## ')
+    for (const name of ['Sem agente', 'Sem modelo', 'Sem esforço']) {
+      const section = sections.find((section) => section.startsWith(name + '\n'))
+      expect(section?.trim()).toBe(`${name}\n\n**When to use**\n\n${role.whenToUse}\n\nDo this work yourself. The configured assignment is unavailable.`)
+    }
+    expect(markdown).toContain('codex exec -m gpt-6.2-sol -c model_reasoning_effort=low "<task>"')
+    expect(markdown).toContain('codex exec -m modelo-live -c model_reasoning_effort=medium "<task>"')
+    expect(await (await preview(playbook)).json()).toEqual({ markdown })
+
+    const classification = await app.request('/api/classifications', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: 'codex', modelId: 'modelo-live', costTier: 'low', capabilityTier: 'medium' }),
+    })
+    expect(classification.status).toBe(200)
+    expect(await validation()).toEqual({ invalidAssignments })
+
+    claudeInstalled = true
+    expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
+    expect(await validation()).toEqual({ invalidAssignments: invalidAssignments.slice(1) })
+    expect((await (await preview(playbook)).json()).markdown).toContain('claude -p --model claude-opus-5-5 --effort high "<task>"')
   })
 
   it('valida e renderiza edições não salvas sem gravar arquivos', async () => {

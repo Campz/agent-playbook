@@ -233,6 +233,15 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.role-card-invalid {
+  border-color: light-dark(#9a3412, #fdba74);
+}
+
+.assignment-warning {
+  color: light-dark(#9a3412, #fdba74);
+  font-weight: 600;
+}
+
 .preset-picker {
   margin-block-start: 1rem;
 }

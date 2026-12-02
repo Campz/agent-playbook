@@ -48,6 +48,11 @@ export const strings = {
   playbookLoadError: 'Não foi possível carregar o playbook global.',
   invalidPlaybookFile: 'O arquivo playbook.yaml do playbook global está inválido. Corrija o arquivo e recarregue a página.',
   assignmentOptionsError: 'Não foi possível carregar as opções de atribuição.',
+  invalidAssignment: {
+    agent_not_detected: 'Atribuição inválida. O agente configurado não foi detectado.',
+    model_unavailable: 'Atribuição inválida. O modelo configurado não está disponível para este agente.',
+    unsupported_effort: 'Atribuição inválida. O modelo configurado não oferece este nível de esforço.',
+  },
   noDetectedAgents: 'Nenhum agente detectado. Você pode editar os papéis sem atribuição.',
   roleName: 'Nome do papel',
   whenToUse: 'Quando usar',

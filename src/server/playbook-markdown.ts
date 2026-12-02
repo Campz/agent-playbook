@@ -1,7 +1,13 @@
 import type { Playbook } from '../playbook.js'
+import type { InvalidAssignment } from '../playbook-validation.js'
 import type { AgentAdapter } from './agents.js'
 
-export function renderPlaybookMarkdown(playbook: Playbook, adapters: readonly AgentAdapter[]): string {
+export function renderPlaybookMarkdown(
+  playbook: Playbook,
+  adapters: readonly AgentAdapter[],
+  invalidAssignments: readonly InvalidAssignment[],
+): string {
+  const invalidRoleIds = new Set(invalidAssignments.map(({ roleId }) => roleId))
   const sections = [
     '# Delegation Playbook',
     'This is the developer’s delegation playbook. You are the orchestrator. Decide which role each piece of work belongs to.',
@@ -13,8 +19,12 @@ export function renderPlaybookMarkdown(playbook: Playbook, adapters: readonly Ag
     ].join('\n'),
   ]
 
-  for (const { name, whenToUse, assignment } of playbook) {
+  for (const { id, name, whenToUse, assignment } of playbook) {
     sections.push(`## ${name}`, `**When to use**\n\n${whenToUse}`)
+    if (invalidRoleIds.has(id)) {
+      sections.push('Do this work yourself. The configured assignment is unavailable.')
+      continue
+    }
     if (!assignment) {
       sections.push('Do this work yourself.')
       continue

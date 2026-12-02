@@ -5,7 +5,8 @@ import type { AppContext } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
 import type { Models } from '../models.js'
 import { playbookIssues, playbookSchema } from '../playbook.js'
-import type { PlaybookError } from '../playbook.js'
+import type { Playbook, PlaybookError } from '../playbook.js'
+import { validatePlaybook } from '../playbook-validation.js'
 import { agentAdapters } from './agents.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
@@ -50,6 +51,11 @@ export function createApp(dependencies: AppDependencies) {
     return inventory
   }
 
+  async function getInvalidAssignments(roles: Playbook) {
+    if (!roles.some(({ assignment }) => assignment)) return []
+    return validatePlaybook(roles, await classifications.apply(await getInventory()))
+  }
+
   app.get('/api/detection', async (c) => {
     detection ??= detectAgents()
     c.header('Cache-Control', 'no-store')
@@ -84,13 +90,21 @@ export function createApp(dependencies: AppDependencies) {
     return Array.isArray(result) ? c.json(result) : c.json(result, 500)
   })
 
+  app.get('/api/playbook/global/validation', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await playbook.load()
+    if (!Array.isArray(result)) return c.json(result, 500)
+    return c.json({ invalidAssignments: await getInvalidAssignments(result) })
+  })
+
   app.put('/api/playbook/global', async (c) => {
     const input: unknown = await c.req.json().catch(() => null)
     const result = playbookSchema.safeParse(input)
     if (!result.success) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
-    await playbook.save(result.data, renderPlaybookMarkdown(result.data, agentAdapters))
+    const invalidAssignments = await getInvalidAssignments(result.data)
+    await playbook.save(result.data, renderPlaybookMarkdown(result.data, agentAdapters, invalidAssignments))
     return c.json(result.data)
   })
 
@@ -100,7 +114,8 @@ export function createApp(dependencies: AppDependencies) {
     if (!result.success) {
       return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
     }
-    return c.json({ markdown: renderPlaybookMarkdown(result.data, agentAdapters) })
+    const invalidAssignments = await getInvalidAssignments(result.data)
+    return c.json({ markdown: renderPlaybookMarkdown(result.data, agentAdapters, invalidAssignments) })
   })
 
   app.put('/api/classifications', async (c) => {
