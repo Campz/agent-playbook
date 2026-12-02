@@ -9,6 +9,8 @@ import type { PlaybookError } from '../playbook.js'
 import { agentAdapters } from './agents.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
 import { createPlaybookStore } from './playbook-store.js'
+import { defaultRoles } from './default-roles.js'
+import { generatePresets } from './preset-generator.js'
 
 export type CommandResult = {
   exitCode: number
@@ -63,6 +65,16 @@ export function createApp(dependencies: AppDependencies) {
   app.get('/api/models', async (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json(await classifications.apply(await getInventory()))
+  })
+
+  app.get('/api/presets', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    return c.json(generatePresets(await classifications.apply(await getInventory()), defaultRoles))
+  })
+
+  app.get('/api/playbook/global/status', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    return c.json({ exists: await playbook.exists() })
   })
 
   app.get('/api/playbook/global', async (c) => {

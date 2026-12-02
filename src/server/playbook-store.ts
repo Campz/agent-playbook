@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { playbookIssues, playbookSchema } from '../playbook.js'
@@ -11,6 +11,15 @@ export function createPlaybookStore(home: string) {
   const target = join(directory, 'playbook.yaml')
 
   return {
+    async exists() {
+      try {
+        await stat(target)
+        return true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+        throw error
+      }
+    },
     async load(): Promise<Playbook | PlaybookError> {
       let contents: string
       try {

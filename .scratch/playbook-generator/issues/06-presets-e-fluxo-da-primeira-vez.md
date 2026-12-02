@@ -4,13 +4,13 @@
 
 **Blocked by:** 04 (Editor do playbook global)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Os três presets gerados a partir dos modelos disponíveis e classificados
-- [ ] Mesma entrada produz sempre os mesmos presets
-- [ ] Máquina com um único agente gera presets completos com os modelos dele
-- [ ] Modelos sem classificação ignorados pelos presets
-- [ ] Papel sem modelo que atenda fica sem atribuição
-- [ ] UI compara os presets lado a lado com indicador relativo de custo/capacidade
-- [ ] Escolher um preset abre o editor com ele carregado
-- [ ] Testes cobrem as três regras, determinismo, agente único e papel sem atribuição
+- [x] Os três presets gerados a partir dos modelos disponíveis e classificados
+- [x] Mesma entrada produz sempre os mesmos presets
+- [x] Máquina com um único agente gera presets completos com os modelos dele
+- [x] Modelos sem classificação ignorados pelos presets
+- [x] Papel sem modelo que atenda fica sem atribuição
+- [x] UI compara os presets lado a lado com indicador relativo de custo/capacidade
+- [x] Escolher um preset abre o editor com ele carregado
+- [x] Testes cobrem as três regras, determinismo, agente único e papel sem atribuição
