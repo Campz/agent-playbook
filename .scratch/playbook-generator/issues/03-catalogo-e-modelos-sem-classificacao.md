@@ -4,11 +4,11 @@
 
 **Blocked by:** 02 (Detecção de agentes)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Catálogo curado embutido com modelos, faixas e esforços por agente
-- [ ] Listagem ao vivo mesclada ao catálogo para os agentes que suportam
-- [ ] Modelos desconhecidos aparecem como sem classificação, destacados na UI
-- [ ] Desenvolvedor classifica um modelo pela UI/API; a classificação persiste entre sessões e projetos
-- [ ] Classificações do desenvolvedor não alteram o catálogo curado
-- [ ] Testes cobrem a mesclagem, o modelo desconhecido e a persistência da classificação
+- [x] Catálogo curado embutido com modelos, faixas e esforços por agente
+- [x] Listagem ao vivo mesclada ao catálogo para os agentes que suportam
+- [x] Modelos desconhecidos aparecem como sem classificação, destacados na UI
+- [x] Desenvolvedor classifica um modelo pela UI/API; a classificação persiste entre sessões e projetos
+- [x] Classificações do desenvolvedor não alteram o catálogo curado
+- [x] Testes cobrem a mesclagem, o modelo desconhecido e a persistência da classificação

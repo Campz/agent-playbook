@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppContext } from '../src/context.js'
 import type { Detection } from '../src/detection.js'
+import type { Model, Models } from '../src/models.js'
+import { AgentModels } from './agent-models.js'
 import { strings } from './strings.js'
 import './style.css'
 
 type ViewState = AppContext | { mode: 'loading' } | { mode: 'error' }
 type DetectionState =
   | { status: 'loading' }
-  | { status: 'success'; detection: Detection }
+  | { status: 'success'; detection: Detection; inventory: Models | null }
   | { status: 'error' }
 
 async function loadContext(): Promise<AppContext> {
@@ -26,7 +28,11 @@ function AgentDetection() {
     try {
       const response = await fetch('/api/detection', { method })
       if (!response.ok) throw new Error(strings.detectionError)
-      setState({ status: 'success', detection: await response.json() })
+      const detection: Detection = await response.json()
+      const inventory = await fetch('/api/models')
+        .then((result) => result.ok ? result.json() : null)
+        .catch(() => null)
+      setState({ status: 'success', detection, inventory })
     } catch {
       setState({ status: 'error' })
     }
@@ -35,6 +41,16 @@ function AgentDetection() {
   useEffect(() => {
     void detect('GET')
   }, [detect])
+
+  function updateModel(agentId: string, model: Model) {
+    setState((current) => {
+      if (current.status !== 'success' || !current.inventory) return current
+      const agents = current.inventory.agents.map((agent) => agent.id === agentId
+        ? { ...agent, models: agent.models.map((entry) => entry.id === model.id ? model : entry) }
+        : agent)
+      return { ...current, inventory: { agents } }
+    })
+  }
 
   return (
     <section className="detection" aria-labelledby="detection-title">
@@ -66,6 +82,20 @@ function AgentDetection() {
       <button type="button" disabled={state.status === 'loading'} onClick={() => void detect('POST')}>
         {strings.detectAgain}
       </button>
+      {state.status === 'success' && (
+        <div className="models">
+          {state.inventory === null && <p role="alert">{strings.modelsError}</p>}
+          {state.inventory?.agents.map(({ id, models }) => (
+            <AgentModels
+              key={id}
+              agentId={id}
+              agentName={state.detection.agents.find((agent) => agent.id === id)?.name ?? id}
+              models={models}
+              onSave={(model) => updateModel(id, model)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

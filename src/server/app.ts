@@ -3,7 +3,9 @@ import { Hono } from 'hono'
 import { fileURLToPath } from 'node:url'
 import type { AppContext } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
+import type { Models } from '../models.js'
 import { agentAdapters } from './agents.js'
+import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
 
 export type CommandResult = {
   exitCode: number
@@ -24,12 +26,21 @@ export type AppDependencies = {
   runCommand: CommandRunner
 }
 
-export function createApp({ cwd, runCommand }: AppDependencies) {
+export function createApp(dependencies: AppDependencies) {
+  const { home, cwd, runCommand } = dependencies
   const app = new Hono()
+  const classifications = createClassificationStore(home)
   let detection: Promise<DetectedAgent[]> | undefined
+  let inventory: Promise<Models> | undefined
 
   function detectAgents() {
     return Promise.all(agentAdapters.map((adapter) => adapter.detect({ cwd, runCommand })))
+  }
+
+  function getInventory() {
+    detection ??= detectAgents()
+    inventory ??= detection.then((agents) => listModels(dependencies, agents))
+    return inventory
   }
 
   app.get('/api/detection', async (c) => {
@@ -40,8 +51,31 @@ export function createApp({ cwd, runCommand }: AppDependencies) {
 
   app.post('/api/detection', async (c) => {
     detection = detectAgents()
+    inventory = undefined
     c.header('Cache-Control', 'no-store')
     return c.json({ agents: await detection })
+  })
+
+  app.get('/api/models', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    return c.json(await classifications.apply(await getInventory()))
+  })
+
+  app.put('/api/classifications', async (c) => {
+    const input = await c.req.json().catch(() => null)
+    const classification = parseClassification(input)
+    if (!classification || typeof input.agentId !== 'string' || typeof input.modelId !== 'string') {
+      return c.json({ error: 'invalid_classification' }, 400)
+    }
+
+    const { agentId, modelId } = input
+    const { agents } = await getInventory()
+    const model = agents.find((agent) => agent.id === agentId)?.models.find((entry) => entry.id === modelId)
+    if (!model) return c.json({ error: 'model_not_found' }, 404)
+    if (model.classification === 'curated') return c.json({ error: 'curated_model' }, 409)
+
+    await classifications.save(agentId, modelId, classification)
+    return c.json({ ...model, ...classification, classification: 'developer' })
   })
 
   app.get('/api/context', async (c) => {
