@@ -17,6 +17,7 @@ type AgentIdentity = {
 type Assignment = NonNullable<Role['assignment']>
 
 export interface AgentAdapter extends AgentIdentity {
+  globalInstructionsPath(home: string): string
   detect(environment: DetectionEnvironment): Promise<DetectedAgent>
   listModels?(environment: AppDependencies): Promise<LiveModel[]>
   buildDelegationCommand(assignment: Assignment): string
@@ -27,6 +28,7 @@ const version = String.raw`v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)(?=\s|$)`
 
 function createVersionAdapter(
   identity: AgentIdentity,
+  globalInstructions: string,
   prefix: string,
   buildDelegationCommand: AgentAdapter['buildDelegationCommand'],
   listModels?: AgentAdapter['listModels'],
@@ -36,6 +38,7 @@ function createVersionAdapter(
 
   return {
     ...identity,
+    globalInstructionsPath: (home) => join(home, globalInstructions),
     listModels,
     buildDelegationCommand,
     async detect({ cwd, runCommand }) {
@@ -100,17 +103,21 @@ async function listOpenCodeModels({ cwd, runCommand }: AppDependencies): Promise
 
 const claudeCode = createVersionAdapter(
   { id: 'claude', name: 'Claude Code', binary: 'claude' },
+  '.claude/CLAUDE.md',
   'claude(?: code)?',
   ({ modelId, effort }) => `claude -p --model ${shellArgument(modelId)} --effort ${effortArgument(effort)} "<task>"`,
 )
 const codex = createVersionAdapter(
   { id: 'codex', name: 'Codex', binary: 'codex' },
+  // Like the model cache, the instruction path uses the injected home.
+  '.codex/AGENTS.md',
   'codex(?:-cli)?',
   ({ modelId, effort }) => `codex exec -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)} "<task>"`,
   listCodexModels,
 )
 const openCode = createVersionAdapter(
   { id: 'opencode', name: 'OpenCode', binary: 'opencode' },
+  '.config/opencode/AGENTS.md',
   'opencode',
   ({ modelId }) => `opencode run -m ${shellArgument(modelId)} "<task>"`,
   listOpenCodeModels,

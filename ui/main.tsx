@@ -5,6 +5,7 @@ import type { Detection } from '../src/detection.js'
 import type { Model, Models } from '../src/models.js'
 import type { Playbook } from '../src/playbook.js'
 import { AgentModels } from './agent-models.js'
+import { OrchestratorBindings } from './orchestrator-bindings.js'
 import { PlaybookEditor } from './playbook-editor.js'
 import { PresetPicker } from './preset-picker.js'
 import { strings } from './strings.js'
@@ -24,7 +25,7 @@ async function loadContext(): Promise<AppContext> {
   return response.json()
 }
 
-function AgentDetection({ onContinue }: { onContinue?: () => void }) {
+function AgentDetection({ onContinue, onRedetect }: { onContinue?: () => void; onRedetect: () => void }) {
   const [state, setState] = useState<DetectionState>({ status: 'loading' })
   const detect = useCallback(async (method: 'GET' | 'POST') => {
     setState({ status: 'loading' })
@@ -32,6 +33,7 @@ function AgentDetection({ onContinue }: { onContinue?: () => void }) {
       const response = await fetch('/api/detection', { method })
       if (!response.ok) throw new Error(strings.detectionError)
       const detection: Detection = await response.json()
+      if (method === 'POST') onRedetect()
       const inventory = await fetch('/api/models')
         .then((result) => result.ok ? result.json() : null)
         .catch(() => null)
@@ -39,7 +41,7 @@ function AgentDetection({ onContinue }: { onContinue?: () => void }) {
     } catch {
       setState({ status: 'error' })
     }
-  }, [])
+  }, [onRedetect])
 
   useEffect(() => {
     void detect('GET')
@@ -109,6 +111,8 @@ function AgentDetection({ onContinue }: { onContinue?: () => void }) {
 function App({ context }: { context: ViewState }) {
   const [view, setView] = useState<'loading' | 'detection' | 'presets' | 'playbook'>('loading')
   const [editor, setEditor] = useState<{ revision: number; initialPlaybook?: Playbook } | null>(null)
+  const [bindingRevision, setBindingRevision] = useState(0)
+  const refreshBindings = useCallback(() => setBindingRevision((revision) => revision + 1), [])
 
   useEffect(() => {
     async function start() {
@@ -160,13 +164,16 @@ function App({ context }: { context: ViewState }) {
         </nav>
       )}
       {view === 'loading' && <p role="status">{strings.loadingPlaybook}</p>}
-      {view === 'detection' && <AgentDetection onContinue={editor ? undefined : () => setView('presets')} />}
+      {view === 'detection' && (
+        <AgentDetection onContinue={editor ? undefined : () => setView('presets')} onRedetect={refreshBindings} />
+      )}
       {view === 'presets' && (
         <PresetPicker onSelect={openEditor} onBack={editor ? undefined : () => setView('detection')} />
       )}
       {editor && (
         <PlaybookEditor key={editor.revision} active={view === 'playbook'} initialPlaybook={editor.initialPlaybook} />
       )}
+      <OrchestratorBindings key={bindingRevision} />
     </main>
   )
 }

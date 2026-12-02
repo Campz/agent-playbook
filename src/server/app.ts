@@ -7,6 +7,7 @@ import type { Models } from '../models.js'
 import { playbookIssues, playbookSchema } from '../playbook.js'
 import type { PlaybookError } from '../playbook.js'
 import { agentAdapters } from './agents.js'
+import { createBindingRoutes } from './orchestrator-binding.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPlaybookStore } from './playbook-store.js'
@@ -43,6 +44,8 @@ export function createApp(dependencies: AppDependencies) {
   function detectAgents() {
     return Promise.all(agentAdapters.map((adapter) => adapter.detect({ cwd, runCommand })))
   }
+
+  app.route('/api/binding', createBindingRoutes(home, playbook.markdownPath, () => detection ??= detectAgents()))
 
   function getInventory() {
     detection ??= detectAgents()
