@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] O binário inicia o servidor em localhost e abre o navegador
-- [ ] Dentro de um repo git (inclusive em subpasta), a API e a UI reportam modo projeto com a raiz do repo
-- [ ] Fora de um repo git, reportam modo global
-- [ ] A UI React é servida pelo mesmo servidor, empacotada no mesmo pacote npm
-- [ ] Existe teste da API usando home temporário, repo temporário e executor de comandos falso
-- [ ] Strings da UI externalizadas, em pt-BR
+- [x] O binário inicia o servidor em localhost e abre o navegador
+- [x] Dentro de um repo git (inclusive em subpasta), a API e a UI reportam modo projeto com a raiz do repo
+- [x] Fora de um repo git, reportam modo global
+- [x] A UI React é servida pelo mesmo servidor, empacotada no mesmo pacote npm
+- [x] Existe teste da API usando home temporário, repo temporário e executor de comandos falso
+- [x] Strings da UI externalizadas, em pt-BR

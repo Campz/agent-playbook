@@ -1,0 +1,33 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 48rem;
+  margin: 4rem auto;
+  padding: 0 1.25rem;
+}
+
+section {
+  padding: 1.5rem;
+  border: 1px solid GrayText;
+  border-radius: 0.75rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+section > :last-child {
+  margin-bottom: 0;
+}
+
+dd {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
