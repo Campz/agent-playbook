@@ -56,6 +56,6 @@ export type PlaybookIssue = {
 }
 
 export type PlaybookError = {
-  error: 'invalid_playbook' | 'invalid_playbook_file' | 'invalid_project_playbook_file'
+  error: 'invalid_playbook' | 'invalid_playbook_file' | 'invalid_preset_file' | 'invalid_project_playbook_file'
   issues: PlaybookIssue[]
 }

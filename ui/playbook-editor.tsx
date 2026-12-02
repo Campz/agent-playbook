@@ -36,6 +36,7 @@ function inheritedOrigin(role: DraftRole, globalRole: Role): RoleOrigin {
 
 function playbookFileError(error: PlaybookError['error'] | undefined) {
   if (error === 'invalid_playbook_file') return strings.invalidPlaybookFile
+  if (error === 'invalid_preset_file') return strings.invalidPresetFile
   if (error === 'invalid_project_playbook_file') return strings.invalidProjectPlaybookFile
 }
 
@@ -188,12 +189,17 @@ function RoleCard({ role, origin, position, inventory, removeLabel, onChange, on
   )
 }
 
-export function PlaybookEditor({ active, scope }: {
+export type EditorScope = 'global' | 'project' | 'preset'
+
+export function PlaybookEditor({ active, scope, endpoint = `/api/playbook/${scope}`, title, note, onSaved }: {
   active: boolean
-  scope: 'global' | 'project'
+  scope: EditorScope
+  endpoint?: string
+  title?: string
+  note?: string
+  onSaved?: () => void
 }) {
-  const endpoint = `/api/playbook/${scope}`
-  const title = scope === 'project' ? strings.playbookProject : strings.playbookGlobal
+  const heading = title ?? (scope === 'project' ? strings.playbookProject : strings.playbookGlobal)
   const [draft, setDraft] = useState<Draft | null>(null)
   const activeRoles = useMemo(() => draft?.roles.filter(({ origin }) => origin !== 'desativado').map(({ role }) => role), [draft])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -201,7 +207,7 @@ export function PlaybookEditor({ active, scope }: {
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [inventoryError, setInventoryError] = useState(false)
   const [issues, setIssues] = useState<PlaybookIssue[]>([])
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'global' | 'project'>('idle')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | EditorScope>('idle')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -276,8 +282,9 @@ export function PlaybookEditor({ active, scope }: {
         setSaveStatus(saved.createdGlobal ? 'global' : 'project')
       } else {
         setDraft(globalDraft(await response.json()))
-        setSaveStatus('global')
+        setSaveStatus(scope)
       }
+      onSaved?.()
     } catch {
       setSaveError(strings.playbookSaveError[scope])
       setSaveStatus('idle')
@@ -286,7 +293,8 @@ export function PlaybookEditor({ active, scope }: {
 
   return (
     <section className="playbook-editor" aria-labelledby="playbook-editor-title" hidden={!active}>
-      <h2 id="playbook-editor-title">{title}</h2>
+      <h2 id="playbook-editor-title">{heading}</h2>
+      {note && <p>{note}</p>}
       {draft?.hasGlobal === false && <p>{strings.firstProjectSave}</p>}
       {loadError && <p role="alert">{loadError}</p>}
       {!draft && !loadError && <p role="status">{strings.loadingPlaybook}</p>}
@@ -329,7 +337,7 @@ export function PlaybookEditor({ active, scope }: {
             </div>
           </fieldset>
           <IssueList issues={issues} />
-          {(saveStatus === 'global' || saveStatus === 'project') && <p role="status">{strings.playbookSaved[saveStatus]}</p>}
+          {saveStatus !== 'idle' && saveStatus !== 'saving' && <p role="status">{strings.playbookSaved[saveStatus]}</p>}
           {saveError && <p role="alert">{saveError}</p>}
         </form>
       )}

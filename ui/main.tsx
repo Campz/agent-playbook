@@ -6,6 +6,7 @@ import type { Models } from '../src/models.js'
 import { AgentModels } from './agent-models.js'
 import { OrchestratorBindings } from './orchestrator-bindings.js'
 import { PlaybookEditor } from './playbook-editor.js'
+import { PresetLibrary } from './preset-library.js'
 import { strings } from './strings.js'
 import './style.css'
 
@@ -143,7 +144,7 @@ function Workspace({ context }: { context: AppContext }) {
             </button>
           )}
           <button type="button" aria-pressed={view === 'playbook' && editor.scope === 'global'} onClick={() => switchEditor('global')}>
-            {strings.playbookGlobal}
+            {strings.presets.title}
           </button>
         </nav>
       )}
@@ -151,8 +152,11 @@ function Workspace({ context }: { context: AppContext }) {
       {view === 'detection' && (
         <AgentDetection onContinue={editor ? undefined : () => openEditor(context.mode)} onRedetect={refreshBindings} />
       )}
-      {editor && (
-        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope={editor.scope} />
+      {editor?.scope === 'project' && (
+        <PlaybookEditor key={`playbook-${editor.revision}`} active={view === 'playbook'} scope="project" />
+      )}
+      {editor?.scope === 'global' && (
+        <PresetLibrary key={`presets-${editor.revision}`} active={view === 'playbook'} />
       )}
       <OrchestratorBindings key={`bindings-${bindingRevision}`} />
     </>

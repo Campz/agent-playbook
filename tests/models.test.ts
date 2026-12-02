@@ -110,7 +110,6 @@ describe('catálogo pela API', () => {
   })
 
   it.each([
-    ['GET', '/api/presets'],
     ['GET', '/api/default-roles'],
     ['PUT', '/api/classifications'],
   ])('não expõe mais %s %s', async (method, path) => {

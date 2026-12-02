@@ -272,3 +272,77 @@ dd {
   font: inherit;
   max-width: 100%;
 }
+
+.preset-library {
+  margin-block-start: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.preset-list {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+}
+
+.preset-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.preset-list button,
+.preset-actions button {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+.preset-list [aria-pressed='true'] {
+  font-weight: 700;
+  outline: 2px solid currentColor;
+}
+
+.preset-badge {
+  border: 1px solid GrayText;
+  border-radius: 1rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.preset-badge-invalid {
+  color: light-dark(#9a3412, #fdba74);
+  border-color: currentColor;
+}
+
+.preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.preset-hint {
+  font-size: 0.875rem;
+}
+
+.preset-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.preset-form h3 {
+  margin: 0;
+}
+
+.preset-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.preset-form input,
+.preset-form select {
+  padding: 0.5rem;
+  font: inherit;
+  min-inline-size: 0;
+}

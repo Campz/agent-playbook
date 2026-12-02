@@ -4,14 +4,14 @@
 
 **Blocked by:** 15 (Remover presets automáticos e classificações)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Criar preset (a partir dos papéis padrão ou duplicando outro), renomear, editar e apagar
-- [ ] Nomes de preset obrigatórios e únicos, com mensagens claras
-- [ ] Exatamente um preset ativo; trocar o ativo regenera o markdown global
-- [ ] O preset ativo não pode ser apagado
-- [ ] O primeiro salvamento numa instalação nova cria um preset e o marca como ativo
-- [ ] Playbook global existente migra para "Meu playbook" ativo, sem perda de papéis
-- [ ] O caminho do markdown global não muda; o bloco dos orquestradores continua válido
-- [ ] UI: lista de presets, marcação do ativo, ações de criar/duplicar/renomear/apagar e edição do preset selecionado
-- [ ] Testes cobrem as operações, a regra do ativo, a migração e a regeneração do markdown
+- [x] Criar preset (a partir dos papéis padrão ou duplicando outro), renomear, editar e apagar
+- [x] Nomes de preset obrigatórios e únicos, com mensagens claras
+- [x] Exatamente um preset ativo; trocar o ativo regenera o markdown global
+- [x] O preset ativo não pode ser apagado
+- [x] O primeiro salvamento numa instalação nova cria um preset e o marca como ativo
+- [x] Playbook global existente migra para "Meu playbook" ativo, sem perda de papéis
+- [x] O caminho do markdown global não muda; o bloco dos orquestradores continua válido
+- [x] UI: lista de presets, marcação do ativo, ações de criar/duplicar/renomear/apagar e edição do preset selecionado
+- [x] Testes cobrem as operações, a regra do ativo, a migração e a regeneração do markdown

@@ -114,7 +114,8 @@ describe('playbook do projeto', () => {
       createdGlobal: true, hasGlobal: true, roles: [{ ...review, origin: 'herdado' }],
     })
     const globalDir = join(home, '.config', 'playbook-generator')
-    expect(parse(await readFile(join(globalDir, 'playbook.yaml'), 'utf8'))).toEqual([review])
+    const { id } = JSON.parse(await readFile(join(globalDir, 'presets', 'active.json'), 'utf8'))
+    expect(parse(await readFile(join(globalDir, 'presets', `${id}.yaml`), 'utf8'))).toEqual({ id, name: 'Meu playbook', roles: [review] })
     expect(await readFile(join(globalDir, 'playbook.md'), 'utf8')).toContain('## Revisão')
     await expect(readdir(join(repo, '.playbook'))).rejects.toMatchObject({ code: 'ENOENT' })
   })

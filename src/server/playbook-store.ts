@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import type { z } from 'zod'
 import { playbookIssues, playbookSchema } from '../playbook.js'
 import type { Playbook, PlaybookError } from '../playbook.js'
+import { firstPresetName } from '../presets.js'
+import type { Preset, PresetError, PresetLibrary, PresetSummary } from '../presets.js'
 import { defaultRoles } from './default-roles.js'
 import { projectOperationsSchema } from './project-operations.js'
 import type { ProjectOperations } from './project-operations.js'
@@ -21,6 +23,7 @@ function createPlaybookFiles(directory: string) {
   async function saveMarkdown(markdown: string, commit: () => Promise<void>) {
     const temporary = `${markdownTarget}.${randomUUID()}.tmp`
     const previous = await readFile(markdownTarget).catch(whenMissing)
+    await mkdir(directory, { recursive: true })
     try {
       await writeFile(temporary, markdown, { flag: 'wx' })
       await rename(temporary, markdownTarget)
@@ -76,20 +79,166 @@ export function defaultPlaybook(): Playbook {
   return defaultRoles.map(({ id, name, whenToUse }) => ({ id, name, whenToUse }))
 }
 
-export function createPlaybookStore(home: string) {
+const presetIdPattern = /^[A-Za-z0-9-]{1,64}$/
+
+export function isPresetId(value: string) {
+  return presetIdPattern.test(value)
+}
+
+function comparableName(name: string) {
+  return name.trim().normalize('NFC').toLocaleLowerCase('pt-BR')
+}
+
+export function presetNameError(name: unknown, presets: readonly PresetSummary[], exceptId?: string): PresetError | undefined {
+  if (typeof name !== 'string' || !name.trim()) {
+    return { error: 'invalid_preset_name', message: 'Informe o nome do preset.' }
+  }
+  const comparable = comparableName(name)
+  const existing = presets.find(({ id, name }) => id !== exceptId && comparableName(name) === comparable)
+  if (existing) {
+    return { error: 'duplicate_preset_name', message: `Já existe um preset chamado “${existing.name}”.` }
+  }
+}
+
+async function writeAtomic(target: string, contents: string) {
+  await mkdir(dirname(target), { recursive: true })
+  const temporary = `${target}.${randomUUID()}.tmp`
+  try {
+    await writeFile(temporary, contents, { flag: 'wx' })
+    await rename(temporary, target)
+  } finally {
+    await rm(temporary, { force: true })
+  }
+}
+
+function readYaml(contents: string): { value: unknown } | undefined {
+  try {
+    return { value: parse(contents) }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The developer's preset library in the global data directory:
+ *   presets/<id>.yaml  one file per preset ({ id, name, roles })
+ *   presets/active.json  { "id": "<id do preset ativo>" }
+ *   playbook.md  the global markdown, always generated from the preset ativo
+ * A legacy playbook.yaml (single global playbook) is migrated to "Meu playbook".
+ */
+export function createPresetStore(home: string) {
   const directory = resolve(home, '.config', 'playbook-generator')
+  const presetsDirectory = join(directory, 'presets')
+  const activeTarget = join(presetsDirectory, 'active.json')
+  const legacyTarget = join(directory, 'playbook.yaml')
   const files = createPlaybookFiles(directory)
-  const loadSaved = () => files.load(playbookSchema, 'invalid_playbook_file')
+  const presetPath = (id: string) => join(presetsDirectory, `${id}.yaml`)
+  let migrating: Promise<PlaybookError | undefined> | undefined
+
+  async function readPreset(id: string): Promise<Preset | PlaybookError | undefined> {
+    if (!isPresetId(id)) return undefined
+    const contents = await readFile(presetPath(id), 'utf8').catch(whenMissing)
+    if (contents === undefined) return undefined
+    const invalid = (message: string): PlaybookError => ({ error: 'invalid_preset_file', issues: [{ message }] })
+    const parsed = readYaml(contents)
+    if (!parsed) return invalid('A sintaxe do YAML é inválida.')
+    const value = parsed.value as Partial<Record<'name' | 'roles', unknown>> | null
+    if (typeof value !== 'object' || value === null || typeof value.name !== 'string' || !value.name.trim()) {
+      return invalid('O preset precisa de um nome.')
+    }
+    const roles = playbookSchema.safeParse(value.roles)
+    if (!roles.success) return { error: 'invalid_preset_file', issues: playbookIssues(roles.error) }
+    return { id, name: value.name, roles: roles.data }
+  }
+
+  async function listPresets(): Promise<PresetSummary[]> {
+    const entries = await readdir(presetsDirectory).catch(whenMissing) ?? []
+    const ids = entries.filter((entry) => entry.endsWith('.yaml')).map((entry) => entry.slice(0, -5)).filter(isPresetId)
+    const presets = await Promise.all(ids.map(async (id): Promise<PresetSummary | undefined> => {
+      const preset = await readPreset(id)
+      if (!preset) return undefined
+      if ('error' in preset) {
+        const contents = await readFile(presetPath(id), 'utf8').catch(whenMissing)
+        const value = contents === undefined ? undefined : readYaml(contents)?.value as { name?: unknown } | undefined
+        const name = typeof value?.name === 'string' && value.name.trim() ? value.name : id
+        return { id, name, invalid: true }
+      }
+      return { id, name: preset.name }
+    }))
+    return presets
+      .filter((preset) => preset !== undefined)
+      .sort((first, second) => first.name.localeCompare(second.name, 'pt-BR') || first.id.localeCompare(second.id))
+  }
+
+  async function readActiveId() {
+    const contents = await readFile(activeTarget, 'utf8').catch(whenMissing)
+    try {
+      const value: unknown = contents === undefined ? undefined : JSON.parse(contents)
+      const id = (value as { id?: unknown } | undefined)?.id
+      return typeof id === 'string' ? id : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  const writePreset = (preset: Preset) => writeAtomic(presetPath(preset.id), stringify(preset))
+  const writeActive = (id: string) => writeAtomic(activeTarget, JSON.stringify({ id }, null, 2) + '\n')
+
+  // Order matters for interruptions: the preset is written before the legacy file is removed,
+  // and a library with presets never migrates again.
+  async function migrateLegacy(): Promise<PlaybookError | undefined> {
+    if ((await listPresets()).length) return
+    const contents = await readFile(legacyTarget, 'utf8').catch(whenMissing)
+    if (contents === undefined) return
+    const parsed = readYaml(contents)
+    if (!parsed) return { error: 'invalid_playbook_file', issues: [{ message: 'A sintaxe do YAML é inválida.' }] }
+    const roles = playbookSchema.safeParse(parsed.value)
+    if (!roles.success) return { error: 'invalid_playbook_file', issues: playbookIssues(roles.error) }
+    const preset: Preset = { id: randomUUID(), name: firstPresetName, roles: roles.data }
+    await writePreset(preset)
+    await writeActive(preset.id)
+    await rm(legacyTarget, { force: true })
+  }
+
+  function migrate() {
+    const running = migrating ??= migrateLegacy()
+    return running.finally(() => {
+      if (migrating === running) migrating = undefined
+    })
+  }
+
+  async function library(): Promise<PresetLibrary | PlaybookError> {
+    const error = await migrate()
+    if (error) return error
+    const presets = await listPresets()
+    const savedId = await readActiveId()
+    const activeId = presets.some(({ id }) => id === savedId) ? savedId : presets[0]?.id
+    return { activeId, presets }
+  }
+
   return {
     markdownPath: files.markdownPath,
-    async exists() {
-      return Boolean(await stat(join(directory, 'playbook.yaml')).catch(whenMissing))
+    library,
+    async load(id: string) {
+      const error = await migrate()
+      return error ?? await readPreset(id)
     },
-    async load() {
-      return await loadSaved() ?? defaultPlaybook()
+    /** The preset ativo; undefined when the library is empty. */
+    async loadActive(): Promise<Preset | PlaybookError | undefined> {
+      const state = await library()
+      if ('error' in state) return state
+      return state.activeId === undefined ? undefined : await readPreset(state.activeId)
     },
-    loadSaved,
-    save: files.save,
+    create(name: string, roles: Playbook): Preset {
+      return { id: randomUUID(), name: name.trim(), roles }
+    },
+    writePreset,
+    writeActive,
+    async remove(id: string) {
+      await rm(presetPath(id), { force: true })
+    },
+    /** Writes the global markdown, then commits; restores the markdown if the commit fails. */
+    saveMarkdown: files.saveMarkdown,
   }
 }
 

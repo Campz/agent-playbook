@@ -12,6 +12,11 @@ describe('playbook global', () => {
   const role = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.\nConfira as falhas.' }
   const dataDir = () => join(home, '.config', 'playbook-generator')
   const yamlPath = () => join(dataDir(), 'playbook.yaml')
+  const activePresetPath = async () => {
+    const { id } = JSON.parse(await readFile(join(dataDir(), 'presets', 'active.json'), 'utf8'))
+    return join(dataDir(), 'presets', `${id}.yaml`)
+  }
+  const activeRolesOnDisk = async () => parse(await readFile(await activePresetPath(), 'utf8')).roles
   const markdownPath = () => join(dataDir(), 'playbook.md')
   const runCommand: CommandRunner = async () => ({ exitCode: 1, stdout: '', stderr: '' })
   const marker = '[playbook-generator: delegated task]'
@@ -69,7 +74,7 @@ describe('playbook global', () => {
     const response = await save(playbook)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual(playbook)
-    expect(parse(await readFile(yamlPath(), 'utf8'))).toEqual(playbook)
+    expect(await activeRolesOnDisk()).toEqual(playbook)
 
     const nextApp = createApp({ home, cwd: join(home, 'outro-projeto'), runCommand })
     const reloaded = await nextApp.request('/api/playbook/global')
@@ -101,7 +106,7 @@ describe('playbook global', () => {
     ]
     expect((await save([...assignedRoles, role])).status).toBe(200)
     const markdown = await readFile(markdownPath(), 'utf8')
-    expect((await readdir(dataDir())).sort()).toEqual(['playbook.md', 'playbook.yaml'])
+    expect((await readdir(dataDir())).sort()).toEqual(['playbook.md', 'presets'])
     for (const { name, whenToUse } of [...assignedRoles, role]) {
       expect(markdown).toContain(`## ${name}\n\n**When to use**\n\n${whenToUse}`)
     }
@@ -163,7 +168,7 @@ describe('playbook global', () => {
     }
 
     expect((await save(playbook)).status).toBe(200)
-    expect(parse(await readFile(yamlPath(), 'utf8'))).toEqual(playbook)
+    expect(await activeRolesOnDisk()).toEqual(playbook)
     expect(await validation()).toEqual({ invalidAssignments })
 
     const markdown = await readFile(markdownPath(), 'utf8')
@@ -200,7 +205,7 @@ describe('playbook global', () => {
     expect(await readdir(home)).toEqual([])
 
     expect((await save([role])).status).toBe(200)
-    const savedYaml = await readFile(yamlPath(), 'utf8')
+    const savedYaml = await readFile(await activePresetPath(), 'utf8')
     const savedMarkdown = await readFile(markdownPath(), 'utf8')
     const nextPreview = await preview(draft)
     expect(await nextPreview.json()).toEqual({ markdown })
@@ -212,7 +217,7 @@ describe('playbook global', () => {
       error: 'invalid_playbook',
       issues: [expect.objectContaining({ roleIndex: 0, message: expect.stringMatching(/nome.*vazio/i) })],
     })
-    expect(await readFile(yamlPath(), 'utf8')).toBe(savedYaml)
+    expect(await readFile(await activePresetPath(), 'utf8')).toBe(savedYaml)
     expect(await readFile(markdownPath(), 'utf8')).toBe(savedMarkdown)
   })
 
