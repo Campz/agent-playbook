@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Escala de capacidade de 1 a 5 nos presets)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Empates de capacidade e custo são resolvidos pela ordem do catálogo curado, não pelo id
-- [ ] Modelos classificados pelo desenvolvedor desempatam depois dos curados, por id, de forma determinística
-- [ ] Com os modelos da máquina do desenvolvedor, Arquiteto e UI/UX recebem Opus 5.5 no Balanceado e o Agressivo usa Opus 5.5 onde antes usava Fable 5.2
-- [ ] Telas a partir de design pronto exige capacidade 4 e recebe o Sol no Balanceado
-- [ ] Testes cobrem o desempate pela ordem do catálogo, o desempate de modelos classificados e o novo resultado de Telas a partir de design pronto
+- [x] Empates de capacidade e custo são resolvidos pela ordem do catálogo curado, não pelo id
+- [x] Modelos classificados pelo desenvolvedor desempatam depois dos curados, por id, de forma determinística
+- [x] Com os modelos da máquina do desenvolvedor, Arquiteto e UI/UX recebem Opus 5.5 no Balanceado e o Agressivo usa Opus 5.5 onde antes usava Fable 5.2
+- [x] Telas a partir de design pronto exige capacidade 4 e recebe o Sol no Balanceado
+- [x] Testes cobrem o desempate pela ordem do catálogo, o desempate de modelos classificados e o novo resultado de Telas a partir de design pronto

@@ -57,7 +57,7 @@ export const defaultRoles: readonly {
     id: 'telas-a-partir-de-design-pronto',
     name: 'Telas a partir de design pronto',
     whenToUse: 'Use quando o fluxo e o visual já estiverem definidos. Implemente a tela com os componentes existentes e confira a fidelidade ao design, os estados de interação e a adaptação a diferentes larguras.',
-    requiredCapability: 3,
+    requiredCapability: 4,
   },
   {
     id: 'testes-unitarios-com-cenarios-descritos',

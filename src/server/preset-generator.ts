@@ -3,6 +3,7 @@ import type { Models } from '../models.js'
 import type { Role } from '../playbook.js'
 import { presetIds } from '../presets.js'
 import type { Preset, PresetId } from '../presets.js'
+import { catalog } from './catalog.js'
 import type { defaultRoles } from './default-roles.js'
 
 const effortLevels = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
@@ -28,6 +29,8 @@ function chooseEffort(preset: PresetId, efforts: readonly string[], preferred?: 
 }
 
 export function generatePresets({ agents }: Models, roles: typeof defaultRoles): Preset[] {
+  // Posição no catálogo curado: agentes na ordem do catálogo, modelos na ordem de cada agente.
+  const catalogOrder = Object.entries(catalog).flatMap(([agentId, models]) => models.map(({ id }) => `${agentId}\0${id}`))
   const candidates = agents.flatMap(({ id: agentId, models }) => models.flatMap((model) => {
     if (model.classification === 'unclassified') return []
     // Codex e Claude precisam oferecer um esforço para formar uma atribuição válida.
@@ -38,6 +41,8 @@ export function generatePresets({ agents }: Models, roles: typeof defaultRoles):
       efforts: model.efforts,
       cost: costTiers.indexOf(model.costTier),
       capability: model.capabilityTier,
+      // Modelos classificados pelo desenvolvedor vêm depois dos curados.
+      position: model.classification === 'curated' ? catalogOrder.indexOf(`${agentId}\0${model.id}`) : catalogOrder.length,
     }]
   }))
 
@@ -46,7 +51,7 @@ export function generatePresets({ agents }: Models, roles: typeof defaultRoles):
       const cost = a.cost - b.cost
       const capability = a.capability - b.capability
       const preference = id === 'economic' ? cost : id === 'balanced' ? capability || cost : -capability || cost
-      return preference || compareIds(a.agentId, b.agentId) || compareIds(a.modelId, b.modelId)
+      return preference || a.position - b.position || compareIds(a.agentId, b.agentId) || compareIds(a.modelId, b.modelId)
     })
     let assigned = 0
     let cost = 0

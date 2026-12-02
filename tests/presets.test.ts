@@ -43,11 +43,11 @@ describe('presets pela API', () => {
     return response.json()
   }
 
-  async function classify(modelId: string, capabilityTier = 5) {
+  async function classify(modelId: string, capabilityTier = 5, costTier = 'free') {
     const response = await app.request('/api/classifications', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: 'codex', modelId, costTier: 'free', capabilityTier }),
+      body: JSON.stringify({ agentId: 'codex', modelId, costTier, capabilityTier }),
     })
     expect(response.status).toBe(200)
   }
@@ -61,35 +61,36 @@ describe('presets pela API', () => {
     preset.playbook.map(({ id, assignment }) => [id, assignment]),
   )
 
-  it('seleciona por custo, capacidade suficiente ou capacidade máxima, com desempate estável', async () => {
+  it('seleciona por custo, capacidade suficiente ou capacidade máxima, com desempate pela ordem do catálogo', async () => {
     const presets = await getPresets()
     expect(presets.map(({ id }) => id)).toEqual(['economic', 'balanced', 'aggressive'])
     const [economic, balanced, aggressive] = presets
     const solLow = codex('gpt-6.2-sol', 'low')
-    const fableLow = claude('claude-fable-5-2', 'low')
+    // Opus 5.5 e Fable 5.2 empatam em capacidade e custo. O Opus vem antes no catálogo.
+    const opusLow = claude('claude-opus-5-5', 'low')
     const lunaLow = codex('gpt-6-luna', 'low')
     expect(assignments(economic)).toEqual({
-      arquiteto: fableLow, 'operador-principal': solLow, 'operador-pesado': solLow,
+      arquiteto: opusLow, 'operador-principal': solLow, 'operador-pesado': solLow,
       'operador-economico': lunaLow, auxiliar: deepSeekFree, 'design-system': solLow,
-      'ui-ux': fableLow, 'telas-a-partir-de-design-pronto': lunaLow,
+      'ui-ux': opusLow, 'telas-a-partir-de-design-pronto': solLow,
       'testes-unitarios-com-cenarios-descritos': deepSeekFree,
     })
     expect(assignments(balanced)).toEqual({
-      arquiteto: claude('claude-fable-5-2', 'medium'),
+      arquiteto: claude('claude-opus-5-5', 'medium'),
       // Sem medium, low e high estão à mesma distância. O menor vence.
       'operador-principal': solLow,
       'operador-pesado': codex('gpt-6.2-sol', 'high'),
       'operador-economico': lunaLow, auxiliar: flintFree, 'design-system': solLow,
-      'ui-ux': claude('claude-fable-5-2', 'medium'),
-      'telas-a-partir-de-design-pronto': codex('gpt-6-luna', 'medium'),
+      'ui-ux': claude('claude-opus-5-5', 'medium'),
+      'telas-a-partir-de-design-pronto': solLow,
       'testes-unitarios-com-cenarios-descritos': flintFree,
     })
     expect(aggressive.playbook.map(({ assignment }) => assignment)).toEqual(
       ['high', 'high', 'xhigh', 'medium', 'high', 'high', 'high', 'high', 'high']
-        .map((effort) => claude('claude-fable-5-2', effort)),
+        .map((effort) => claude('claude-opus-5-5', effort)),
     )
     expect(presets.map(({ indicator }) => indicator)).toEqual([
-      { cost: 14 / 9, capability: 32 / 9 }, { cost: 14 / 9, capability: 30 / 9 }, { cost: 3, capability: 5 },
+      { cost: 15 / 9, capability: 33 / 9 }, { cost: 15 / 9, capability: 31 / 9 }, { cost: 3, capability: 5 },
     ])
   })
 
@@ -116,6 +117,7 @@ describe('presets pela API', () => {
         'operador-principal': codex('gpt-6.2-sol', 'medium'),
         'operador-pesado': codex('gpt-6.2-sol', 'high'),
         'operador-economico': codex('gpt-6-luna', 'low'),
+        'telas-a-partir-de-design-pronto': codex('gpt-6.2-sol', 'medium'),
         auxiliar: deepSeekFree,
         'testes-unitarios-com-cenarios-descritos': deepSeekFree,
       })
@@ -136,6 +138,23 @@ describe('presets pela API', () => {
     expect(assignments(balanced)['operador-pesado']).toEqual(codex('modelo-novo', 'high'))
   })
 
+  it('desempata modelos classificados depois dos curados, por agente e modelo', async () => {
+    installed = new Set(['codex'])
+    await writeFile(join(home, '.codex', 'models_cache.json'), JSON.stringify({
+      models: ['modelo-z', 'modelo-a', 'modelo-caro'].map((slug) => ({
+        slug, supported_reasoning_levels: [{ effort: 'medium' }],
+      })),
+    }))
+    await classify('modelo-z', 4)
+    await classify('modelo-a', 4)
+    // Empata em capacidade e custo com o gpt-6.2-astra, que é curado.
+    await classify('modelo-caro', 5, 'high')
+    const [economic, , aggressive] = await getPresets()
+    // Entre classificados empatados, vence o menor id, independente da ordem de listagem.
+    expect(assignments(economic).auxiliar).toEqual(codex('modelo-a', 'medium'))
+    expect(aggressive.playbook.map(({ assignment }) => assignment?.modelId)).toEqual(Array(9).fill('gpt-6.2-astra'))
+  })
+
   it('produz a mesma resposta em requisições consecutivas', async () => {
     expect(await getPresets()).toEqual(await getPresets())
   })
@@ -145,7 +164,7 @@ describe('presets pela API', () => {
     for (const { playbook } of await getPresets()) {
       expect(playbook).toHaveLength(9)
       expect(playbook.map(({ assignment }) => assignment?.agentId)).toEqual(Array(9).fill('claude'))
-      expect(playbook[0].assignment?.modelId).toBe('claude-fable-5-2')
+      expect(playbook[0].assignment?.modelId).toBe('claude-opus-5-5')
     }
   })
 
