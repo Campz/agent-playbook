@@ -54,7 +54,11 @@ export function createClassificationStore(home: string) {
   async function read(agentId: string, modelId: string) {
     try {
       const contents = await readFile(classificationPath(agentId, modelId), 'utf8')
-      return parseClassification(JSON.parse(contents))
+      const stored = JSON.parse(contents)
+      // Converte a escala legada ao ler, sem regravar o arquivo.
+      const legacy = stored?.capabilityTier
+      const capabilityTier = legacy === 'low' ? 2 : legacy === 'medium' ? 3 : legacy === 'high' ? 4 : legacy
+      return parseClassification({ ...stored, capabilityTier })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }

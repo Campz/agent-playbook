@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,11 +48,11 @@ describe('catálogo pela API', () => {
     return (await response.json()).agents
   }
 
-  function classify(agentId: string, modelId: string, costTier = 'free') {
+  function classify(agentId: string, modelId: string, costTier = 'free', capabilityTier: unknown = 5) {
     return app.request('/api/classifications', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId, modelId, costTier, capabilityTier: 'high' }),
+      body: JSON.stringify({ agentId, modelId, costTier, capabilityTier }),
     })
   }
 
@@ -61,7 +62,7 @@ describe('catálogo pela API', () => {
       id: 'claude-haiku-5-5', classification: 'curated', efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
     }))
     expect(codex.models).toEqual(expect.arrayContaining([
-      { id: 'gpt-6.2-sol', costTier: 'medium', capabilityTier: 'high', efforts: ['low'], classification: 'curated' },
+      { id: 'gpt-6.2-sol', costTier: 'medium', capabilityTier: 4, efforts: ['low'], classification: 'curated' },
       expect.objectContaining({ id: 'gpt-6-luna', classification: 'curated' }),
       { id: 'codex-live', costTier: null, capabilityTier: null, efforts: ['medium', 'xhigh'], classification: 'unclassified' },
     ]))
@@ -76,7 +77,7 @@ describe('catálogo pela API', () => {
     const response = await classify('opencode', 'provider/modelo-novo')
     expect(response.status).toBe(200)
     const expected = {
-      id: 'provider/modelo-novo', costTier: 'free', capabilityTier: 'high', efforts: [], classification: 'developer',
+      id: 'provider/modelo-novo', costTier: 'free', capabilityTier: 5, efforts: [], classification: 'developer',
     }
     expect(await response.json()).toEqual(expected)
 
@@ -86,6 +87,29 @@ describe('catálogo pela API', () => {
     const openCode = (await inventory(nextApp)).find(({ id }) => id === 'opencode')
     expect(openCode?.models.find(({ id }) => id === expected.id)).toEqual(expected)
     expect(openCode?.models.some(({ classification }) => classification === 'unclassified')).toBe(false)
+  })
+
+  it.each([['low', 2], ['medium', 3], ['high', 4]])(
+    'converte a capacidade legada %s para %i ao ler uma classificação salva',
+    async (legacyTier, capabilityTier) => {
+      const agentId = 'opencode'
+      const modelId = 'provider/modelo-novo'
+      const directory = join(home, '.config', 'playbook-generator', 'model-classifications')
+      const key = createHash('sha256').update(JSON.stringify([agentId, modelId])).digest('hex')
+      await mkdir(directory, { recursive: true })
+      await writeFile(join(directory, `${key}.json`), JSON.stringify({
+        agentId, modelId, costTier: 'low', capabilityTier: legacyTier,
+      }))
+
+      const openCode = (await inventory()).find(({ id }) => id === agentId)
+      expect(openCode?.models).toContainEqual({
+        id: modelId, costTier: 'low', capabilityTier, efforts: [], classification: 'developer',
+      })
+    },
+  )
+
+  it.each([0, 6, 2.5, '5', 'high', null])('recusa capacidade inválida %j na API', async (capability) => {
+    expect((await classify('opencode', 'provider/modelo-novo', 'free', capability)).status).toBe(400)
   })
 
   it('recusa alterações em modelos curados e faixas inválidas', async () => {
