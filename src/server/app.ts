@@ -1,7 +1,9 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AppContext } from '../context.js'
+import { z } from 'zod'
+import type { AppContext, RecentProject } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
 import type { Models } from '../models.js'
 import { playbookIssues, playbookSchema } from '../playbook.js'
@@ -17,6 +19,12 @@ import { defaultRoles } from './default-roles.js'
 import { ensurePlaybookExcluded } from './git-exclude.js'
 import { generatePresets } from './preset-generator.js'
 import { applyProjectOperations, diffProjectPlaybook } from './project-operations.js'
+import { createRecentProjectsStore } from './recent-projects.js'
+
+const contextInput = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('global') }),
+  z.strictObject({ mode: z.literal('project'), projectPath: z.string().min(1) }),
+])
 
 export type CommandResult = {
   exitCode: number
@@ -42,20 +50,38 @@ export function createApp(dependencies: AppDependencies) {
   const app = new Hono()
   const classifications = createClassificationStore(home)
   const playbook = createPlaybookStore(home)
+  const recentProjects = createRecentProjectsStore(home)
+  let currentContext: Promise<AppContext> | undefined
   let detection: Promise<DetectedAgent[]> | undefined
   let inventory: Promise<Models> | undefined
   let pendingSave = Promise.resolve()
 
-  async function openContext(): Promise<AppContext> {
-    const result = await runCommand('git', ['rev-parse', '--show-toplevel'], cwd)
+  async function resolveProjectRoot(directory: string) {
+    const result = await runCommand('git', ['rev-parse', '--show-toplevel'], directory)
     const projectPath = result.stdout.replace(/\r?\n$/, '')
-    if (result.exitCode !== 0 || !projectPath) return { mode: 'global' }
+    if (result.exitCode === 0 && projectPath) return projectPath
+  }
+
+  async function openProject(directory: string, requireRoot = false): Promise<AppContext | undefined> {
+    const projectPath = await resolveProjectRoot(directory)
+    if (!projectPath || (requireRoot && projectPath !== directory)) return
     await ensurePlaybookExcluded(projectPath, runCommand)
+    await recentProjects.record(projectPath)
     return { mode: 'project', projectPath }
   }
 
+  function getContext() {
+    return currentContext ??= openProject(cwd).then(
+      (project) => project ?? { mode: 'global' },
+      (error) => {
+        currentContext = undefined
+        throw error
+      },
+    )
+  }
+
   async function getProjectStore() {
-    const context = await openContext()
+    const context = await getContext()
     if (context.mode === 'project') return createProjectPlaybookStore(context.projectPath)
   }
 
@@ -234,7 +260,39 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/context', async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json(await openContext())
+    return c.json(await getContext())
+  })
+
+  app.get('/api/projects/recent', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    await getContext()
+    const paths = await recentProjects.load()
+    const projects = await Promise.all(paths.map(async (path): Promise<RecentProject> => ({
+      path,
+      name: basename(path) || path,
+      available: await resolveProjectRoot(path) === path,
+    })))
+    return c.json(projects)
+  })
+
+  app.put('/api/context', async (c) => {
+    const input = contextInput.safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'invalid_context' }, 400)
+    return saveInOrder(async () => {
+      await getContext()
+      let next: AppContext = { mode: 'global' }
+      if (input.data.mode === 'project') {
+        const { projectPath } = input.data
+        if (!(await recentProjects.load()).includes(projectPath)) {
+          return c.json({ error: 'project_not_recent' }, 404)
+        }
+        const project = await openProject(projectPath, true)
+        if (!project) return c.json({ error: 'project_unavailable' }, 409)
+        next = project
+      }
+      currentContext = Promise.resolve(next)
+      return c.json(next)
+    })
   })
 
   const uiDirectory = fileURLToPath(new URL('../ui/', import.meta.url))

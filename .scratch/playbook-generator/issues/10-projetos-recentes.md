@@ -4,10 +4,10 @@
 
 **Blocked by:** 07 (Playbook do projeto e exclusão no git)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Abrir em modo projeto registra o projeto na lista de recentes, sem duplicar
-- [ ] UI lista os recentes e troca o projeto em uso
-- [ ] É possível alternar para o playbook global pela UI
-- [ ] Projeto recente que não existe mais é tratado sem erro
-- [ ] Testes cobrem registro, deduplicação e troca de projeto
+- [x] Abrir em modo projeto registra o projeto na lista de recentes, sem duplicar
+- [x] UI lista os recentes e troca o projeto em uso
+- [x] É possível alternar para o playbook global pela UI
+- [x] Projeto recente que não existe mais é tratado sem erro
+- [x] Testes cobrem registro, deduplicação e troca de projeto
