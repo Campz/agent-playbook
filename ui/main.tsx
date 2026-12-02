@@ -4,6 +4,7 @@ import type { AppContext } from '../src/context.js'
 import type { Detection } from '../src/detection.js'
 import type { Model, Models } from '../src/models.js'
 import { AgentModels } from './agent-models.js'
+import { PlaybookEditor } from './playbook-editor.js'
 import { strings } from './strings.js'
 import './style.css'
 
@@ -101,6 +102,9 @@ function AgentDetection() {
 }
 
 function App({ context }: { context: ViewState }) {
+  const [view, setView] = useState<'detection' | 'playbook'>('detection')
+  const [editorOpened, setEditorOpened] = useState(false)
+
   return (
     <main>
       <h1>{strings.title}</h1>
@@ -120,7 +124,19 @@ function App({ context }: { context: ViewState }) {
           </>
         )}
       </section>
-      <AgentDetection />
+      <nav className="app-navigation" aria-label={strings.navigation}>
+        <button type="button" aria-pressed={view === 'detection'} onClick={() => setView('detection')}>
+          {strings.detectionTitle}
+        </button>
+        <button type="button" aria-pressed={view === 'playbook'} onClick={() => {
+          setEditorOpened(true)
+          setView('playbook')
+        }}>
+          {strings.playbookGlobal}
+        </button>
+      </nav>
+      <div hidden={view !== 'detection'}><AgentDetection /></div>
+      {editorOpened && <PlaybookEditor active={view === 'playbook'} />}
     </main>
   )
 }

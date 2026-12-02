@@ -4,13 +4,13 @@
 
 **Blocked by:** 03 (Catálogo e modelos sem classificação)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Papéis padrão com "quando usar" disponíveis em um playbook novo
-- [ ] Seletor de agente lista só agentes detectados; modelo filtra pelo agente; esforço filtra pelo modelo
-- [ ] Renomear, remover, criar papel e editar "quando usar" funcionam
-- [ ] Cada papel tem id estável; atribuição tem exatamente um agente, um modelo e um esforço (ou nenhuma)
-- [ ] Salvar grava o YAML do playbook global nos dados globais
-- [ ] Edições inválidas (nome vazio, nome duplicado) são rejeitadas com mensagem clara
-- [ ] Arquivo YAML que falha no schema é reportado sem derrubar o app
-- [ ] Testes cobrem salvar/recarregar, validação e erro de schema
+- [x] Papéis padrão com "quando usar" disponíveis em um playbook novo
+- [x] Seletor de agente lista só agentes detectados; modelo filtra pelo agente; esforço filtra pelo modelo
+- [x] Renomear, remover, criar papel e editar "quando usar" funcionam
+- [x] Cada papel tem id estável; atribuição tem exatamente um agente, um modelo e um esforço (ou nenhuma)
+- [x] Salvar grava o YAML do playbook global nos dados globais
+- [x] Edições inválidas (nome vazio, nome duplicado) são rejeitadas com mensagem clara
+- [x] Arquivo YAML que falha no schema é reportado sem derrubar o app
+- [x] Testes cobrem salvar/recarregar, validação e erro de schema

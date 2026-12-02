@@ -114,3 +114,86 @@ dd {
 .classification-form button {
   margin: 0;
 }
+
+.app-navigation,
+.role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-navigation {
+  margin-block-start: 1rem;
+}
+
+.app-navigation button,
+.playbook-editor button {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+.app-navigation [aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.playbook-editor {
+  margin-block-start: 1rem;
+}
+
+.playbook-fields,
+.role-card {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  gap: 0.75rem;
+}
+
+.playbook-fields {
+  border: 0;
+  padding: 0;
+}
+
+.role-card {
+  border: 1px solid GrayText;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.role-card legend {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.role-card label,
+.role-assignment {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.role-assignment {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+
+.role-card input,
+.role-card textarea,
+.role-card select {
+  min-inline-size: 0;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.role-card textarea {
+  resize: vertical;
+}
+
+.role-card > button {
+  justify-self: start;
+}
+
+.role-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

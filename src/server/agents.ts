@@ -1,11 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { DetectedAgent } from '../detection.js'
+import type { AgentId, DetectedAgent } from '../detection.js'
 import type { AppDependencies } from './app.js'
 
 type DetectionEnvironment = Pick<AppDependencies, 'cwd' | 'runCommand'>
 
-export type AgentId = 'claude' | 'codex' | 'opencode'
 type LiveModel = { id: string; efforts?: string[] }
 
 type AgentIdentity = {

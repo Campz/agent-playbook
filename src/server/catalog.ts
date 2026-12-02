@@ -1,5 +1,5 @@
 import type { Classification } from '../models.js'
-import type { AgentId } from './agents.js'
+import type { AgentId } from '../detection.js'
 
 type CuratedModel = Classification & { id: string; efforts: readonly string[] }
 

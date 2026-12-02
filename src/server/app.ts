@@ -4,8 +4,11 @@ import { fileURLToPath } from 'node:url'
 import type { AppContext } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
 import type { Models } from '../models.js'
+import { playbookIssues, playbookSchema } from '../playbook.js'
+import type { PlaybookError } from '../playbook.js'
 import { agentAdapters } from './agents.js'
 import { createClassificationStore, listModels, parseClassification } from './model-inventory.js'
+import { createPlaybookStore } from './playbook-store.js'
 
 export type CommandResult = {
   exitCode: number
@@ -30,6 +33,7 @@ export function createApp(dependencies: AppDependencies) {
   const { home, cwd, runCommand } = dependencies
   const app = new Hono()
   const classifications = createClassificationStore(home)
+  const playbook = createPlaybookStore(home)
   let detection: Promise<DetectedAgent[]> | undefined
   let inventory: Promise<Models> | undefined
 
@@ -59,6 +63,22 @@ export function createApp(dependencies: AppDependencies) {
   app.get('/api/models', async (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json(await classifications.apply(await getInventory()))
+  })
+
+  app.get('/api/playbook/global', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await playbook.load()
+    return Array.isArray(result) ? c.json(result) : c.json(result, 500)
+  })
+
+  app.put('/api/playbook/global', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null)
+    const result = playbookSchema.safeParse(input)
+    if (!result.success) {
+      return c.json({ error: 'invalid_playbook', issues: playbookIssues(result.error) } satisfies PlaybookError, 400)
+    }
+    await playbook.save(result.data)
+    return c.json(result.data)
   })
 
   app.put('/api/classifications', async (c) => {
