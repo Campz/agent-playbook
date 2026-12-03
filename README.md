@@ -2,6 +2,20 @@
 
 O Agent Playbook inicia um app local que abre no navegador. Execute-o de dentro de um repositório Git para abrir no modo projeto ou de outro diretório para abrir no modo global.
 
+## Agentes suportados
+
+| Agente | Binário no PATH | Arquivo de instruções globais | Origem dos modelos | Comando de delegação gerado |
+| --- | --- | --- | --- | --- |
+| Claude Code | `claude` | `~/.claude/CLAUDE.md` | Só o catálogo curado do app | `claude -p --dangerously-skip-permissions --model <modelo> --effort <esforço>` |
+| Codex | `codex` | `~/.codex/AGENTS.md` | Catálogo e `~/.codex/models_cache.json`, criado depois de rodar o Codex uma vez | `codex exec --dangerously-bypass-approvals-and-sandbox -m <modelo> -c model_reasoning_effort=<esforço>` |
+| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md` | Catálogo e `opencode models` | `opencode run --auto -m <modelo>` |
+
+O app instala o bloco de ligação no arquivo de instruções globais indicado. Os três agentes podem ser orquestradores e receber tarefas delegadas; o app detecta cada um rodando `<binário> --version`.
+
+Os comandos de delegação rodam sem sandbox e sem pedir confirmação, para que o orquestrador delegue sem depender do desenvolvedor; o agente delegado tem as mesmas permissões do orquestrador.
+
+**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. O app ignora `CODEX_HOME`, `CLAUDE_CONFIG_DIR` e `XDG_CONFIG_HOME` e usa sempre os caminhos da tabela. Se a listagem ao vivo falhar (por exemplo, se `opencode models` passar de 5 s na primeira execução), o app mostra só os modelos curados, sem aviso; **Detectar novamente** tenta de novo.
+
 ## Desenvolvimento
 
 Requer Node.js 24 ou posterior, npm e Git.
