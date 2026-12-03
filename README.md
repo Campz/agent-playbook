@@ -14,7 +14,7 @@ O app instala o bloco de ligação no arquivo de instruções globais indicado. 
 
 Os comandos de delegação rodam sem sandbox e sem pedir confirmação, para que o orquestrador delegue sem depender do desenvolvedor; o agente delegado tem as mesmas permissões do orquestrador.
 
-**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. O app ignora `CODEX_HOME`, `CLAUDE_CONFIG_DIR` e `XDG_CONFIG_HOME` e usa sempre os caminhos da tabela. Se a listagem ao vivo falhar (por exemplo, se `opencode models` passar de 5 s na primeira execução), o app mostra só os modelos curados, sem aviso; **Detectar novamente** tenta de novo.
+**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. O app ignora `CODEX_HOME`, `CLAUDE_CONFIG_DIR` e `XDG_CONFIG_HOME` e usa sempre os caminhos da tabela. Se a listagem ao vivo falhar, inclusive quando `opencode models` exceder 30 s, a aba Agentes avisa que só os modelos curados estão sendo exibidos e sugere **Detectar novamente**.
 
 ## Desenvolvimento
 

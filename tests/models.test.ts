@@ -1,32 +1,39 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Models } from '../src/models.js'
+import type { CommandRunner, CommandResult } from '../src/server/app.js'
+import { catalog } from '../src/server/catalog.js'
 import { createLocalApp } from './local-app.js'
 import type { LocalApp } from './local-app.js'
-import type { CommandRunner } from '../src/server/app.js'
 
 describe('catálogo pela API', () => {
   let home: string
   let app: LocalApp
   let installed: Set<string>
-  let openCodeModels: string
+  let openCodeResult: CommandResult | Error
 
-  const runCommand: CommandRunner = async (command, args) => {
+  const runCommand = vi.fn<CommandRunner>(async (command, args) => {
     if (installed.has(command) && args[0] === '--version') {
       return { exitCode: 0, stdout: '1.2.3\n', stderr: '' }
     }
     if (installed.has(command) && command === 'opencode' && args[0] === 'models') {
-      return { exitCode: 0, stdout: openCodeModels, stderr: '' }
+      if (openCodeResult instanceof Error) throw openCodeResult
+      return openCodeResult
     }
     return { exitCode: 1, stdout: '', stderr: '' }
-  }
+  })
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), 'agent-playbook-models-'))
     installed = new Set(['claude', 'codex', 'opencode'])
-    openCodeModels = 'opencode/flint-40b-free\nprovider/modelo-novo\nprovider/modelo-novo\n'
+    runCommand.mockClear()
+    openCodeResult = {
+      exitCode: 0,
+      stdout: 'opencode/flint-40b-free\nprovider/modelo-novo\nprovider/modelo-novo\n',
+      stderr: '',
+    }
     await mkdir(join(home, '.codex'))
     await writeFile(join(home, '.codex', 'models_cache.json'), JSON.stringify({
       models: [
@@ -77,9 +84,40 @@ describe('catálogo pela API', () => {
       { id: 'opencode/mimo-v2.6-flash-free', efforts: [] },
       { id: 'provider/modelo-novo', efforts: [] },
     ])
-    for (const { models } of [claude, codex, openCode]) {
-      for (const model of models) expect(Object.keys(model).sort()).toEqual(['efforts', 'id'])
+    for (const agent of [claude, codex, openCode]) {
+      expect(agent).not.toHaveProperty('liveListing')
+      for (const model of agent.models) expect(Object.keys(model).sort()).toEqual(['efforts', 'id'])
     }
+    expect(runCommand).toHaveBeenCalledWith('opencode', ['--version'], home, 5_000)
+    expect(runCommand).toHaveBeenCalledWith('opencode', ['models'], home, 30_000)
+  })
+
+  it.each([
+    { scenario: 'tempo esgotado', result: new Error('Command timed out') },
+    { scenario: 'saída inválida', result: { exitCode: 0, stdout: 'Atualizando catálogo…\nprovider/\n', stderr: '' } },
+    { scenario: 'saída com erro', result: { exitCode: 1, stdout: 'provider/modelo-novo\n', stderr: 'Falha' } },
+  ])('avisa apenas no OpenCode em caso de $scenario', async ({ result }) => {
+    openCodeResult = result
+
+    const [claude, codex, openCode] = await inventory()
+    expect(openCode).toEqual({ id: 'opencode', liveListing: 'failed', models: catalog.opencode })
+    expect(claude).not.toHaveProperty('liveListing')
+    expect(codex).not.toHaveProperty('liveListing')
+  })
+
+  it.each([
+    { scenario: 'ausente', contents: null },
+    { scenario: 'inválido', contents: '{' },
+    { scenario: 'sem modelos válidos', contents: '{"models":[{"slug":""},{"slug":"oculto","visibility":"hide"}]}' },
+  ])('avisa apenas no Codex com cache $scenario', async ({ contents }) => {
+    const cache = join(home, '.codex', 'models_cache.json')
+    if (contents === null) await rm(cache)
+    else await writeFile(cache, contents)
+
+    const [claude, codex, openCode] = await inventory()
+    expect(codex).toEqual({ id: 'codex', liveListing: 'failed', models: catalog.codex })
+    expect(claude).not.toHaveProperty('liveListing')
+    expect(openCode).not.toHaveProperty('liveListing')
   })
 
   it('aceita modelos descobertos ao vivo em atribuições salvas', async () => {
@@ -125,9 +163,14 @@ describe('catálogo pela API', () => {
 
   it('atualiza a listagem ao vivo ao refazer a detecção', async () => {
     await inventory()
-    openCodeModels = 'provider/modelo-diferente\n'
+    openCodeResult = new Error('Command timed out')
+    expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
+    expect((await inventory()).find(({ id }) => id === 'opencode')?.liveListing).toBe('failed')
+
+    openCodeResult = { exitCode: 0, stdout: 'provider/modelo-diferente\n', stderr: '' }
     expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
     const openCode = (await inventory()).find(({ id }) => id === 'opencode')
+    expect(openCode).not.toHaveProperty('liveListing')
     expect(openCode?.models.map(({ id }) => id)).toContain('provider/modelo-diferente')
     expect(openCode?.models.map(({ id }) => id)).not.toContain('provider/modelo-novo')
   })

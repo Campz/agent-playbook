@@ -58,6 +58,7 @@ export const strings = {
   unknownVersion: 'Desconhecida',
   noVersion: '—',
   modelsError: 'Não foi possível carregar os modelos.',
+  liveListingFailed: 'Não foi possível listar os modelos ao vivo. Apenas os modelos curados são exibidos. Use “Detectar novamente” para tentar de novo.',
   efforts: 'Esforços',
   noEfforts: '—',
   navigation: 'Navegação principal',

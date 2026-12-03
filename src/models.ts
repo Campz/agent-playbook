@@ -6,5 +6,5 @@ export type Model = {
 }
 
 export type Models = {
-  agents: { id: AgentId; models: Model[] }[]
+  agents: { id: AgentId; models: Model[]; liveListing?: 'failed' }[]
 }

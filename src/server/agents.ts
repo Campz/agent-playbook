@@ -20,11 +20,12 @@ type Assignment = NonNullable<Role['assignment']>
 export interface AgentAdapter extends AgentIdentity {
   globalInstructionsPath(home: string): string
   detect(environment: DetectionEnvironment): Promise<DetectedAgent>
-  listModels?(environment: AppDependencies): Promise<LiveModel[]>
+  listModels?(environment: AppDependencies): Promise<LiveModel[] | null>
   buildDelegationCommand(assignment: Assignment): string
 }
 
 const VERSION_TIMEOUT_MS = 5_000
+const MODEL_LIST_TIMEOUT_MS = 30_000
 const version = String.raw`v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)(?=\s|$)`
 
 function createVersionAdapter(
@@ -67,14 +68,14 @@ function effortArgument(effort: string | undefined): string {
   return shellArgument(effort)
 }
 
-async function listCodexModels({ home }: AppDependencies): Promise<LiveModel[]> {
+async function listCodexModels({ home }: AppDependencies): Promise<LiveModel[] | null> {
   try {
     const cache: { models?: unknown } | null = JSON.parse(
       await readFile(join(home, '.codex', 'models_cache.json'), 'utf8'),
     )
-    if (!Array.isArray(cache?.models)) return []
+    if (!Array.isArray(cache?.models)) return null
 
-    return cache.models.flatMap((entry): LiveModel[] => {
+    const models = cache.models.flatMap((entry): LiveModel[] => {
       if (typeof entry?.slug !== 'string' || !entry.slug.trim() || entry.visibility === 'hide') return []
 
       const levels: unknown = entry.supported_reasoning_levels
@@ -83,22 +84,24 @@ async function listCodexModels({ home }: AppDependencies): Promise<LiveModel[]> 
         : undefined
       return [{ id: entry.slug, efforts: efforts && [...new Set(efforts)] }]
     })
+    return models.length > 0 ? models : null
   } catch {
-    return []
+    return null
   }
 }
 
-async function listOpenCodeModels({ cwd, runCommand }: AppDependencies): Promise<LiveModel[]> {
+async function listOpenCodeModels({ cwd, runCommand }: AppDependencies): Promise<LiveModel[] | null> {
   try {
-    const result = await runCommand('opencode', ['models'], cwd, VERSION_TIMEOUT_MS)
-    if (result.exitCode !== 0) return []
+    const result = await runCommand('opencode', ['models'], cwd, MODEL_LIST_TIMEOUT_MS)
+    if (result.exitCode !== 0) return null
 
-    return result.stdout.split(/\r?\n/)
+    const models = result.stdout.split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => /^[\w.-]+\/[^\s#/]+(?:\/[^\s#/]+)*$/.test(line))
       .map((id) => ({ id, efforts: [] }))
+    return models.length > 0 ? models : null
   } catch {
-    return []
+    return null
   }
 }
 

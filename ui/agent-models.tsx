@@ -86,7 +86,8 @@ export function AgentsPanel({ onContinue, onRedetect }: { onContinue?: () => voi
             {installed.length > 0 && (
               <ul className="agent-list">
                 {installed.map((agent) => {
-                  const models = state.inventory?.agents.find(({ id }) => id === agent.id)?.models
+                  const inventory = state.inventory?.agents.find(({ id }) => id === agent.id)
+                  const models = inventory?.models
                   return (
                     <li key={agent.id}>
                       <details className="agent-row">
@@ -99,6 +100,9 @@ export function AgentsPanel({ onContinue, onRedetect }: { onContinue?: () => voi
                           <span className="badge badge-ok">{strings.installed}</span>
                           {models && <span className="agent-count muted">{strings.modelCount(models.length)}</span>}
                           <span className="chevron" aria-hidden="true" />
+                          {inventory?.liveListing === 'failed' && (
+                            <span className="alert alert-warn agent-listing-warning">{strings.liveListingFailed}</span>
+                          )}
                         </summary>
                         <div className="agent-models">
                           {models ? <AgentModels agentId={agent.name} models={models} /> : <p className="muted">{strings.modelsError}</p>}

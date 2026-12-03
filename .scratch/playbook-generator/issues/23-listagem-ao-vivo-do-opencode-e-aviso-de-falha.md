@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A listagem de modelos usa um limite de tempo próprio (30 s), separado do limite de `--version`
-- [ ] `GET /api/models` informa, por agente, se a listagem ao vivo falhou, sem quebrar o formato atual (`id`, `efforts`)
-- [ ] O Codex sem `models_cache.json` conta como listagem ao vivo indisponível
-- [ ] O Claude Code, que não tem listagem ao vivo, não mostra aviso
-- [ ] A interface mostra o aviso no agente afetado, com sugestão de **Detectar novamente**
-- [ ] Testes cobrem tempo esgotado, saída inválida, cache ausente e o caminho feliz
+- [x] A listagem de modelos usa um limite de tempo próprio (30 s), separado do limite de `--version`
+- [x] `GET /api/models` informa, por agente, se a listagem ao vivo falhou, sem quebrar o formato atual (`id`, `efforts`)
+- [x] O Codex sem `models_cache.json` conta como listagem ao vivo indisponível
+- [x] O Claude Code, que não tem listagem ao vivo, não mostra aviso
+- [x] A interface mostra o aviso no agente afetado, com sugestão de **Detectar novamente**
+- [x] Testes cobrem tempo esgotado, saída inválida, cache ausente e o caminho feliz
