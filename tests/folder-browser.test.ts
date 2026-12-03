@@ -20,7 +20,7 @@ describe('navegador de pastas', () => {
   }
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(await realpath(tmpdir()), 'playbook-generator-folders-'))
+    directory = await mkdtemp(join(await realpath(tmpdir()), 'agent-playbook-folders-'))
     home = join(directory, 'home')
     repository = join(home, 'projetos', 'loja')
     await mkdir(join(repository, 'src', 'componentes'), { recursive: true })

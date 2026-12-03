@@ -18,7 +18,7 @@ describe('/api/detection', () => {
   const unavailable = { installed: false, version: null }
 
   beforeEach(async () => {
-    temporaryDirectory = await mkdtemp(join(tmpdir(), 'playbook-generator-'))
+    temporaryDirectory = await mkdtemp(join(tmpdir(), 'agent-playbook-'))
     const home = join(temporaryDirectory, 'home')
     const cwd = join(temporaryDirectory, 'projeto')
     await Promise.all([mkdir(home), mkdir(cwd)])

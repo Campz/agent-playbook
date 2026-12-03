@@ -1,5 +1,5 @@
 export const strings = {
-  title: 'Playbook Generator',
+  title: 'Agent Playbook',
   projectMode: 'Modo projeto',
   globalMode: 'Modo global',
   repositoryRoot: 'Raiz do repositório',

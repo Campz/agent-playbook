@@ -1,6 +1,6 @@
 Status: ready-for-agent
 
-# Spec: Playbook Generator (MVP)
+# Spec: Agent Playbook (MVP)
 
 ## Problem Statement
 
@@ -8,7 +8,7 @@ Um desenvolvedor que usa vários agentes de IA (Claude Code, Codex, OpenCode) qu
 
 ## Solution
 
-Um app local (`npx playbook-generator`) com interface web que:
+Um app local (`npx agent-playbook`) com interface web que:
 
 - detecta os agentes instalados na máquina e os modelos que cada um oferece;
 - sugere três presets (Econômico, Balanceado, Agressivo) a partir dos agentes disponíveis;
@@ -22,8 +22,8 @@ Nada do que é pessoal vai para o repositório compartilhado: o playbook do proj
 
 ### Abertura e navegação
 
-1. As a developer, I want to run `npx playbook-generator` inside a git repository, so that the editor opens directly on that project.
-2. As a developer, I want to run `npx playbook-generator` outside any git repository, so that I can edit my playbook global.
+1. As a developer, I want to run `npx agent-playbook` inside a git repository, so that the editor opens directly on that project.
+2. As a developer, I want to run `npx agent-playbook` outside any git repository, so that I can edit my playbook global.
 3. As a developer, I want the app to open my browser automatically at the local address, so that I don't have to copy URLs.
 4. As a developer, I want a list of recent projects in the UI, so that I can switch between projects without returning to the terminal.
 5. As a developer, I want to switch between the playbook global and the playbook do projeto in the UI, so that I can see and edit both levels.
@@ -129,7 +129,7 @@ Nada do que é pessoal vai para o repositório compartilhado: o playbook do proj
 
 ## Implementation Decisions
 
-- **Shape**: a single npm package exposing a `playbook-generator` binary. The binary starts a small Node HTTP server (Hono or Fastify) on localhost and opens the browser. The server also serves a React + Vite single-page UI bundled in the same package. TypeScript throughout.
+- **Shape**: a single npm package exposing an `agent-playbook` binary. The binary starts a small Node HTTP server (Hono or Fastify) on localhost and opens the browser. The server also serves a React + Vite single-page UI bundled in the same package. TypeScript throughout.
 - **Composition root with injected environment**: the server is built by a factory that receives three dependencies: the home directory, the current working directory, and a command runner (executes a CLI and returns exit code/stdout/stderr). The real binary wires the real ones; tests wire fakes. This is the only seam.
 - **Modules** (deep modules behind the HTTP API):
   - **Agent adapters** — one per agente (Claude Code, Codex, OpenCode), sharing one interface: detect (run the CLI to confirm it works, report version), list modelos live where supported (OpenCode lists models; Codex exposes a local models cache; Claude Code relies on the catálogo), build the delegation command for an atribuição, and locate the agente's global instruction file. Adding an agente later means adding an adapter.
@@ -141,10 +141,10 @@ Nada do que é pessoal vai para o repositório compartilhado: o playbook do proj
   - **Orchestrator binding** — installs/updates/removes the marked block in each orquestrador's global instruction file; computes a diff for confirmation; idempotent.
   - **Git exclude** — ensures `.playbook/` is listed once in `.git/info/exclude` of the project.
   - **Recent projects** — list stored in the global data directory.
-- **Storage layout**: global data under `~/.config/playbook-generator/` (playbook global YAML, its generated markdown, model classifications, recent projects). Project data under `.playbook/` in the repo (playbook do projeto YAML and the generated effective markdown `.playbook/playbook.md`).
+- **Storage layout**: global data under `~/.config/agent-playbook/` (playbook global YAML, its generated markdown, model classifications, recent projects). Project data under `.playbook/` in the repo (playbook do projeto YAML and the generated effective markdown `.playbook/playbook.md`).
 - **Playbook schema (conceptual)**: a playbook is a list of papéis; a papel has a stable id, name, "quando usar", and an optional atribuição `{ agente, modelo, esforço }` — exactly one each. A playbook do projeto is a list of operations keyed by papel id: `add` (full papel), `substitute` (full papel replacing the global one), `disable`.
 - **First save rule**: if no playbook global exists, the first save creates it; a playbook do projeto is created only when the project diverges from the global.
-- **Binding block**: delimited by `<!-- playbook-generator:start -->` / `<!-- playbook-generator:end -->`; content is stable and instructs the orquestrador to follow `.playbook/playbook.md` in the current project if present, otherwise the global markdown. Writes outside the repo (instruction files and `.git/info/exclude`) only happen after an explicit confirm API call that follows a diff preview call.
+- **Binding block**: delimited by `<!-- agent-playbook:start -->` / `<!-- agent-playbook:end -->`; content is stable and instructs the orquestrador to follow `.playbook/playbook.md` in the current project if present, otherwise the global markdown. Writes outside the repo (instruction files and `.git/info/exclude`) only happen after an explicit confirm API call that follows a diff preview call.
 - **HTTP API** (resource-level, exact routes decided during implementation): context (mode: project or global, project path), detection (agentes, modelos, classification status; re-run), classifications (set tiers for a modelo), presets (three generated playbooks), playbook (get effective playbook with herdado/substituído/desativado markers and atribuições inválidas; save global; save project operations), markdown preview, binding (status per orquestrador; diff preview; confirm install/remove), recent projects.
 - **Language**: UI in pt-BR with externalized strings; generated markdown in English; user-authored names and descriptions untouched.
 - **Startup**: if cwd is inside a git repository, open in project mode for its root and re-apply the git exclude; otherwise open in global mode.

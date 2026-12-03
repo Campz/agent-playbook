@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'playbook-generator-api',
+      name: 'agent-playbook-api',
       configureServer(server) {
         // The app accepts only requests addressed to its own port, known once Vite is listening.
         let listener: ReturnType<typeof getRequestListener> | undefined

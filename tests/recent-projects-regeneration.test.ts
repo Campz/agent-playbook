@@ -32,7 +32,7 @@ describe('regeneração dos projetos recentes', () => {
   const hasPlaybookDirectory = (project: string) => stat(join(project, '.playbook')).then(() => true, () => false)
 
   beforeEach(async () => {
-    root = await mkdtemp(join(await realpath(tmpdir()), 'playbook-generator-regeneration-'))
+    root = await mkdtemp(join(await realpath(tmpdir()), 'agent-playbook-regeneration-'))
     home = join(root, 'home')
     alpha = join(root, 'alfa')
     beta = join(root, 'beta')

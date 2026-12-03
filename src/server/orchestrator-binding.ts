@@ -8,8 +8,8 @@ import type { DetectedAgent } from '../detection.js'
 import { agentAdapters } from './agents.js'
 import { delegationEnvironmentVariable, delegationMarker } from './delegation.js'
 
-const startMarker = '<!-- playbook-generator:start -->'
-const endMarker = '<!-- playbook-generator:end -->'
+const startMarker = '<!-- agent-playbook:start -->'
+const endMarker = '<!-- agent-playbook:end -->'
 
 function isMissing(error: unknown) {
   return (error as NodeJS.ErrnoException).code === 'ENOENT'

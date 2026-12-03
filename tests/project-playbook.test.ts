@@ -29,7 +29,7 @@ describe('playbook do projeto', () => {
   }
 
   beforeEach(async () => {
-    temporaryDirectory = await mkdtemp(join(tmpdir(), 'playbook-generator-project-'))
+    temporaryDirectory = await mkdtemp(join(tmpdir(), 'agent-playbook-project-'))
     home = join(temporaryDirectory, 'home')
     repo = join(temporaryDirectory, 'projeto com espaços')
     await Promise.all([mkdir(home), mkdir(repo)])
@@ -118,7 +118,7 @@ describe('playbook do projeto', () => {
     expect(await response.json()).toEqual({
       createdGlobal: true, hasGlobal: true, base: activeBase, roles: [{ ...review, origin: 'herdado' }],
     })
-    const globalDir = join(home, '.config', 'playbook-generator')
+    const globalDir = join(home, '.config', 'agent-playbook')
     const { id } = JSON.parse(await readFile(join(globalDir, 'presets', 'active.json'), 'utf8'))
     expect(parse(await readFile(join(globalDir, 'presets', `${id}.yaml`), 'utf8'))).toEqual({ id, name: 'Meu playbook', roles: [review] })
     expect(await readFile(join(globalDir, 'playbook.md'), 'utf8')).toContain('## Revisão')
@@ -161,7 +161,7 @@ describe('playbook do projeto', () => {
     const failed = JSON.parse(decodeURIComponent(response.headers.get('Playbook-Failed-Projects') ?? '[]'))
     expect(failed).toEqual([{ path: repo, message: expect.any(String) }])
     expect(await (await app.request('/api/playbook/global')).json()).toEqual([design])
-    const globalMarkdown = await readFile(join(home, '.config/playbook-generator/playbook.md'), 'utf8')
+    const globalMarkdown = await readFile(join(home, '.config/agent-playbook/playbook.md'), 'utf8')
     expect(globalMarkdown).toContain('## Design')
   })
 

@@ -23,7 +23,7 @@ describe('projetos recentes', () => {
   }
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(await realpath(tmpdir()), 'playbook-generator-recent-'))
+    directory = await mkdtemp(join(await realpath(tmpdir()), 'agent-playbook-recent-'))
     home = join(directory, 'home')
     alpha = join(directory, 'projeto alfa')
     beta = join(directory, 'projeto beta')
@@ -62,7 +62,7 @@ describe('projetos recentes', () => {
   }
 
   async function savedProjects() {
-    return JSON.parse(await readFile(join(home, '.config', 'playbook-generator', 'recent-projects.json'), 'utf8'))
+    return JSON.parse(await readFile(join(home, '.config', 'agent-playbook', 'recent-projects.json'), 'utf8'))
   }
 
   async function list(app: ReturnType<typeof create>) {

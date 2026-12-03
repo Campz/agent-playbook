@@ -18,7 +18,7 @@ describe('biblioteca de presets', () => {
   const review = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.' }
   const design = { id: 'design', name: 'Design', whenToUse: 'Desenhe uma interface.' }
   const assigned = { ...review, assignment: { agentId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' } } as const
-  const dataDir = () => join(home, '.config', 'playbook-generator')
+  const dataDir = () => join(home, '.config', 'agent-playbook')
   const presetsDir = () => join(dataDir(), 'presets')
   const markdownPath = () => join(dataDir(), 'playbook.md')
   const legacyPath = () => join(dataDir(), 'playbook.yaml')
@@ -40,7 +40,7 @@ describe('biblioteca de presets', () => {
   }
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'playbook-generator-presets-'))
+    root = await mkdtemp(join(tmpdir(), 'agent-playbook-presets-'))
     home = join(root, 'home')
     await mkdir(home)
     app = createLocalApp({ home, cwd: home, runCommand })

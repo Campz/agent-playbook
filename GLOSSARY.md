@@ -1,4 +1,4 @@
-# Playbook Generator
+# Agent Playbook
 
 Ferramenta em que um desenvolvedor define como seu agente de IA deve delegar trabalho para diferentes agentes, modelos e níveis de esforço, conforme a situação.
 

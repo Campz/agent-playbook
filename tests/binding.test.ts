@@ -8,8 +8,8 @@ import { createLocalApp } from './local-app.js'
 import type { LocalApp } from './local-app.js'
 
 describe('ligação com o orquestrador', () => {
-  const start = '<!-- playbook-generator:start -->'
-  const end = '<!-- playbook-generator:end -->'
+  const start = '<!-- agent-playbook:start -->'
+  const end = '<!-- agent-playbook:end -->'
   let root: string
   let home: string
   let cwd: string
@@ -17,9 +17,9 @@ describe('ligação com o orquestrador', () => {
   const path = () => join(home, '.claude', 'CLAUDE.md')
   const block = () => [
     start,
-    'If the environment variable PLAYBOOK_DELEGATED is set, or your task starts with the line "[playbook-generator: delegated task]", you are a delegate: do the task directly, do not read the playbook and do not delegate.',
+    'If the environment variable PLAYBOOK_DELEGATED is set, or your task starts with the line "[agent-playbook: delegated task]", you are a delegate: do the task directly, do not read the playbook and do not delegate.',
     'If the current project has a `.playbook/playbook.md` file, read and follow it.',
-    `Otherwise, read and follow the global playbook at "${join(home, '.config', 'playbook-generator', 'playbook.md')}".`,
+    `Otherwise, read and follow the global playbook at "${join(home, '.config', 'agent-playbook', 'playbook.md')}".`,
     end,
   ].join('\n')
 
@@ -125,7 +125,7 @@ describe('ligação com o orquestrador', () => {
     const previousBlock = [
       start,
       'If the current project has a `.playbook/playbook.md` file, read and follow it.',
-      `Otherwise, read and follow the global playbook at "${join(home, '.config', 'playbook-generator', 'playbook.md')}".`,
+      `Otherwise, read and follow the global playbook at "${join(home, '.config', 'agent-playbook', 'playbook.md')}".`,
       end,
     ].join('\n')
     const before = '# Minhas instruções\n\nUse português.\n\n'

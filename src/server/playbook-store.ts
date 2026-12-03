@@ -127,7 +127,7 @@ function readYaml(contents: string): { value: unknown } | undefined {
  * A legacy playbook.yaml (single global playbook) is migrated to "Meu playbook".
  */
 export function createPresetStore(home: string) {
-  const directory = resolve(home, '.config', 'playbook-generator')
+  const directory = resolve(home, '.config', 'agent-playbook')
   const presetsDirectory = join(directory, 'presets')
   const activeTarget = join(presetsDirectory, 'active.json')
   const legacyTarget = join(directory, 'playbook.yaml')

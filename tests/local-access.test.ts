@@ -12,7 +12,7 @@ describe('acesso ao servidor local', () => {
   let home: string
   let app: ReturnType<typeof createApp>
   const instructions = () => join(home, '.claude', 'CLAUDE.md')
-  const presetsDir = () => join(home, '.config', 'playbook-generator', 'presets')
+  const presetsDir = () => join(home, '.config', 'agent-playbook', 'presets')
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'playbook-local-access-'))

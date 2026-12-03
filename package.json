@@ -1,12 +1,12 @@
 {
-  "name": "playbook-generator",
+  "name": "agent-playbook",
   "version": "0.1.0",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "bin": {
-    "playbook-generator": "dist/server/cli.js"
+    "agent-playbook": "dist/server/cli.js"
   },
   "files": [
     "dist/"

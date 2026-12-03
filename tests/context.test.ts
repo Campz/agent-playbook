@@ -14,7 +14,7 @@ describe('GET /api/context', () => {
   let outside: string
 
   beforeEach(async () => {
-    temporaryDirectory = await mkdtemp(join(await realpath(tmpdir()), 'playbook-generator-'))
+    temporaryDirectory = await mkdtemp(join(await realpath(tmpdir()), 'agent-playbook-'))
     home = join(temporaryDirectory, 'home')
     repository = join(temporaryDirectory, 'projeto com espaços')
     subfolder = join(repository, 'src')

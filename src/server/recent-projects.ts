@@ -5,7 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 const limit = 20
 
 export function createRecentProjectsStore(home: string) {
-  const directory = resolve(home, '.config', 'playbook-generator')
+  const directory = resolve(home, '.config', 'agent-playbook')
   const target = join(directory, 'recent-projects.json')
 
   async function load(): Promise<string[]> {

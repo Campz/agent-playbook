@@ -13,7 +13,7 @@ serve({
 }, ({ port }) => {
   app = createApp(getLocalDependencies(port))
   const url = `http://127.0.0.1:${port}`
-  console.log(`Playbook Generator · ${url}`)
+  console.log(`Agent Playbook · ${url}`)
   void open(url).catch(() => {
     console.error(`Não foi possível abrir o navegador. Acesse ${url}.`)
   })

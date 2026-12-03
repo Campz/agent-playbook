@@ -11,7 +11,7 @@ describe('playbook global', () => {
   let home: string
   let app: LocalApp
   const role = { id: 'revisao', name: 'Revisão', whenToUse: 'Revise os cenários.\nConfira as falhas.' }
-  const dataDir = () => join(home, '.config', 'playbook-generator')
+  const dataDir = () => join(home, '.config', 'agent-playbook')
   const yamlPath = () => join(dataDir(), 'playbook.yaml')
   const activePresetPath = async () => {
     const { id } = JSON.parse(await readFile(join(dataDir(), 'presets', 'active.json'), 'utf8'))
@@ -20,11 +20,11 @@ describe('playbook global', () => {
   const activeRolesOnDisk = async () => parse(await readFile(await activePresetPath(), 'utf8')).roles
   const markdownPath = () => join(dataDir(), 'playbook.md')
   const runCommand: CommandRunner = async () => ({ exitCode: 1, stdout: '', stderr: '' })
-  const marker = '[playbook-generator: delegated task]'
+  const marker = '[agent-playbook: delegated task]'
   const delegated = (command: string) => `PLAYBOOK_DELEGATED=1 ${command} "${marker}\n<task>"`
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), 'playbook-generator-global-'))
+    home = await mkdtemp(join(tmpdir(), 'agent-playbook-global-'))
     app = createLocalApp({ home, cwd: home, runCommand })
   })
 
@@ -243,7 +243,7 @@ describe('playbook global', () => {
     ['sintaxe inválida', '[', /sintaxe.*inválida/i],
     ['dados fora do schema', '- id: revisao\n  name: ""\n  whenToUse: Revise.', /nome.*vazio/i],
   ])('reporta YAML com %s e continua respondendo', async (_scenario, contents, message) => {
-    await mkdir(join(home, '.config', 'playbook-generator'), { recursive: true })
+    await mkdir(join(home, '.config', 'agent-playbook'), { recursive: true })
     await writeFile(yamlPath(), contents)
     const response = await app.request('/api/playbook/global')
     expect(response.status).toBe(500)

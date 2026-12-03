@@ -24,7 +24,7 @@ describe('catálogo pela API', () => {
   }
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), 'playbook-generator-models-'))
+    home = await mkdtemp(join(tmpdir(), 'agent-playbook-models-'))
     installed = new Set(['claude', 'codex', 'opencode'])
     openCodeModels = 'opencode/flint-40b-free\nprovider/modelo-novo\nprovider/modelo-novo\n'
     await mkdir(join(home, '.codex'))
@@ -96,7 +96,7 @@ describe('catálogo pela API', () => {
   })
 
   it('ignora um diretório de classificações antigo na home', async () => {
-    const directory = join(home, '.config', 'playbook-generator', 'model-classifications')
+    const directory = join(home, '.config', 'agent-playbook', 'model-classifications')
     await mkdir(directory, { recursive: true })
     await writeFile(join(directory, 'antigo.json'), JSON.stringify({
       agentId: 'opencode', modelId: 'provider/modelo-novo', costTier: 'low', capabilityTier: 'high',

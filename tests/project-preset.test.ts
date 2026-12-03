@@ -33,7 +33,7 @@ describe('preset por projeto', () => {
   }
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'playbook-generator-project-preset-'))
+    root = await mkdtemp(join(tmpdir(), 'agent-playbook-project-preset-'))
     home = join(root, 'home')
     repo = join(root, 'projeto')
     await Promise.all([mkdir(home), mkdir(repo)])
