@@ -21,7 +21,7 @@ describe('playbook global', () => {
   const markdownPath = () => join(dataDir(), 'playbook.md')
   const runCommand: CommandRunner = async () => ({ exitCode: 1, stdout: '', stderr: '' })
   const marker = '[agent-playbook: delegated task]'
-  const delegated = (command: string) => `PLAYBOOK_DELEGATED=1 ${command} "${marker}\n<task>"`
+  const delegated = (command: string) => `PLAYBOOK_DELEGATED=1 ${command} "${marker}\n<task>" < /dev/null`
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), 'agent-playbook-global-'))

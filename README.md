@@ -6,9 +6,9 @@ O Agent Playbook inicia um app local que abre no navegador. Execute-o de dentro 
 
 | Agente | Binário no PATH | Arquivo de instruções globais | Origem dos modelos | Comando de delegação gerado |
 | --- | --- | --- | --- | --- |
-| Claude Code | `claude` | `~/.claude/CLAUDE.md` | Só o catálogo curado do app | `claude -p --dangerously-skip-permissions --model <modelo> --effort <esforço>` |
-| Codex | `codex` | `~/.codex/AGENTS.md` | Catálogo e `~/.codex/models_cache.json`, criado depois de rodar o Codex uma vez | `codex exec --dangerously-bypass-approvals-and-sandbox -m <modelo> -c model_reasoning_effort=<esforço>` |
-| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md` | Catálogo e `opencode models` | `opencode run --auto -m <modelo>` |
+| Claude Code | `claude` | `~/.claude/CLAUDE.md` | Só o catálogo curado do app | `claude -p --dangerously-skip-permissions --model <modelo> --effort <esforço> "<prompt>" < /dev/null` |
+| Codex | `codex` | `~/.codex/AGENTS.md` | Catálogo e `~/.codex/models_cache.json`, criado depois de rodar o Codex uma vez | `codex exec --dangerously-bypass-approvals-and-sandbox -m <modelo> -c model_reasoning_effort=<esforço> "<prompt>" < /dev/null` |
+| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md` | Catálogo e `opencode models` | `opencode run --auto -m <modelo> "<prompt>" < /dev/null` |
 
 O app instala o bloco de ligação no arquivo de instruções globais indicado. Os três agentes podem ser orquestradores e receber tarefas delegadas; o app detecta cada um rodando `<binário> --version`.
 

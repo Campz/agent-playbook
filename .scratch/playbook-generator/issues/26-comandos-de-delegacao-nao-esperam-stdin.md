@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Os comandos gerados para Codex, Claude Code e OpenCode terminam com `< /dev/null`, depois do argumento entre aspas com o marcador e `<task>`
-- [ ] Os testes que conferem os comandos gerados passam a esperar o redirecionamento
-- [ ] A seção **Agentes suportados** do README mostra os comandos atualizados
+- [x] Os comandos gerados para Codex, Claude Code e OpenCode terminam com `< /dev/null`, depois do argumento entre aspas com o marcador e `<task>`
+- [x] Os testes que conferem os comandos gerados passam a esperar o redirecionamento
+- [x] A seção **Agentes suportados** do README mostra os comandos atualizados

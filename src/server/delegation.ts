@@ -3,5 +3,5 @@ export const delegationEnvironmentVariable = 'PLAYBOOK_DELEGATED'
 export const delegationMarker = '[agent-playbook: delegated task]'
 
 export function delegationCommand(command: string): string {
-  return `${delegationEnvironmentVariable}=1 ${command} "${delegationMarker}\n<task>"`
+  return `${delegationEnvironmentVariable}=1 ${command} "${delegationMarker}\n<task>" < /dev/null`
 }
