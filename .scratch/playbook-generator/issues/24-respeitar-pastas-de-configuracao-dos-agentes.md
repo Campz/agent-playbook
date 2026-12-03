@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Codex: `CODEX_HOME`, quando definida, substitui `~/.codex` para o `models_cache.json` e o `AGENTS.md`
-- [ ] Claude Code: `CLAUDE_CONFIG_DIR`, quando definida, substitui `~/.claude` para o `CLAUDE.md`
-- [ ] OpenCode: `XDG_CONFIG_HOME`, quando definida, substitui `~/.config` para `opencode/AGENTS.md`
-- [ ] As variáveis entram pelas dependências injetadas do app (como `home`), não lidas direto de `process.env` nos adapters, para que os testes as controlem
-- [ ] A gravação das instruções (`writeInstructions` em `src/server/orchestrator-binding.ts`) continua funcionando quando o caminho fica fora da pasta pessoal; hoje o laço que cria as pastas sobe até encontrar `home` e não prevê isso
-- [ ] A aba Orquestrador mostra o caminho efetivo de cada arquivo
-- [ ] Testes cobrem cada variável definida e ausente
+- [x] Codex: `CODEX_HOME`, quando definida, substitui `~/.codex` para o `models_cache.json` e o `AGENTS.md`
+- [x] Claude Code: `CLAUDE_CONFIG_DIR`, quando definida, substitui `~/.claude` para o `CLAUDE.md`
+- [x] OpenCode: `XDG_CONFIG_HOME`, quando definida, substitui `~/.config` para `opencode/AGENTS.md`
+- [x] As variáveis entram pelas dependências injetadas do app (como `home`), não lidas direto de `process.env` nos adapters, para que os testes as controlem
+- [x] A gravação das instruções (`writeInstructions` em `src/server/orchestrator-binding.ts`) continua funcionando quando o caminho fica fora da pasta pessoal; hoje o laço que cria as pastas sobe até encontrar `home` e não prevê isso
+- [x] A aba Orquestrador mostra o caminho efetivo de cada arquivo
+- [x] Testes cobrem cada variável definida e ausente

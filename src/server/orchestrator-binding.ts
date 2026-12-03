@@ -1,11 +1,12 @@
 import { isUtf8 } from 'node:buffer'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, parse, resolve } from 'node:path'
 import { Hono } from 'hono'
 import type { BindingAction, BindingPreview, BindingStatus } from '../binding.js'
 import type { DetectedAgent } from '../detection.js'
 import { agentAdapters } from './agents.js'
+import type { AgentPathEnvironment } from './agents.js'
 import { delegationEnvironmentVariable, delegationMarker } from './delegation.js'
 
 const startMarker = '<!-- agent-playbook:start -->'
@@ -69,14 +70,16 @@ function inspect(contents: Buffer, markdownPath: string) {
 }
 
 async function writeInstructions(home: string, path: string, contents: Buffer, mode: number | undefined) {
-  // A redirected config directory could put the write in a project instead of the global location.
-  for (let directory = dirname(path); directory !== home; directory = dirname(directory)) {
+  // Reject symlinked directories below home, or up to the root for paths outside home.
+  const parent = dirname(path)
+  const { root } = parse(path)
+  for (let directory = parent; directory !== home && directory !== root; directory = dirname(directory)) {
     const entry = await lstat(directory).catch((error: unknown) => {
       if (!isMissing(error)) throw error
     })
     if (entry && !entry.isDirectory()) throw new Error('Expected a global configuration directory')
   }
-  await mkdir(dirname(path), { recursive: true })
+  await mkdir(parent, { recursive: true })
   const temporary = `${path}.${randomUUID()}.tmp`
   try {
     await writeFile(temporary, contents, { flag: 'wx', mode })
@@ -90,17 +93,19 @@ function parseAction(value: unknown): BindingAction | undefined {
   if (value === 'install' || value === 'remove') return value
 }
 
-export function createBindingRoutes(home: string, markdownPath: string, detect: () => Promise<DetectedAgent[]>) {
+export function createBindingRoutes(environment: AgentPathEnvironment, markdownPath: string, detect: () => Promise<DetectedAgent[]>) {
   const routes = new Hono()
   const previewKey = randomBytes(32)
-  const absoluteHome = resolve(home)
+  const absoluteHome = resolve(environment.home)
+  const configuredBindings = agentAdapters.map(({ id, name, globalInstructionsPath }) => ({
+    id, name, path: globalInstructionsPath(environment),
+  }))
   let pendingWrite = Promise.resolve()
 
   async function bindings() {
     const agents = await detect()
-    return agentAdapters
+    return configuredBindings
       .filter(({ id }) => agents.some((agent) => agent.id === id && agent.installed))
-      .map(({ id, name, globalInstructionsPath }) => ({ id, name, path: globalInstructionsPath(absoluteHome) }))
   }
 
   async function prepare(id: string, action: BindingAction) {

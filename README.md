@@ -12,9 +12,11 @@ O Agent Playbook inicia um app local que abre no navegador. Execute-o de dentro 
 
 O app instala o bloco de ligação no arquivo de instruções globais indicado. Os três agentes podem ser orquestradores e receber tarefas delegadas; o app detecta cada um rodando `<binário> --version`.
 
+`CLAUDE_CONFIG_DIR` substitui `~/.claude`, `CODEX_HOME` substitui `~/.codex` para as instruções e o cache de modelos, e `XDG_CONFIG_HOME` substitui `~/.config` no caminho `opencode/AGENTS.md`. Com a respectiva variável ausente ou vazia, vale o caminho padrão da tabela. A aba Orquestrador mostra o caminho efetivo de cada arquivo.
+
 Os comandos de delegação rodam sem sandbox e sem pedir confirmação, para que o orquestrador delegue sem depender do desenvolvedor; o agente delegado tem as mesmas permissões do orquestrador.
 
-**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. O app ignora `CODEX_HOME`, `CLAUDE_CONFIG_DIR` e `XDG_CONFIG_HOME` e usa sempre os caminhos da tabela. Se a listagem ao vivo falhar, inclusive quando `opencode models` exceder 30 s, a aba Agentes avisa que só os modelos curados estão sendo exibidos e sugere **Detectar novamente**.
+**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. Se a listagem ao vivo falhar, inclusive quando `opencode models` exceder 30 s, a aba Agentes avisa que só os modelos curados estão sendo exibidos e sugere **Detectar novamente**.
 
 ## Desenvolvimento
 
@@ -32,7 +34,7 @@ Para instalar o CLI a partir do código-fonte, rode `npm pack` e instale o pacot
 
 O catálogo apenas lista os modelos de cada agente instalado e os esforços que cada um suporta. O app não classifica modelos nem sugere atribuições: quem escolhe o modelo de cada papel é o desenvolvedor.
 
-A detecção mostra os modelos curados de cada agente instalado, mesmo se estiverem ausentes da listagem local. O Codex acrescenta modelos visíveis do cache `~/.codex/models_cache.json` e usa os esforços do cache quando disponíveis. O OpenCode acrescenta os modelos retornados por `opencode models` e usa variantes, com a lista de esforços vazia. O Claude Code usa o catálogo. O botão **Detectar novamente** atualiza as listagens. Todos os modelos listados, curados ou descobertos ao vivo, podem ser escolhidos no editor.
+A detecção mostra os modelos curados de cada agente instalado, mesmo se estiverem ausentes da listagem local. O Codex acrescenta modelos visíveis de `models_cache.json` na pasta de configuração efetiva e usa os esforços do cache quando disponíveis. O OpenCode acrescenta os modelos retornados por `opencode models` e usa variantes, com a lista de esforços vazia. O Claude Code usa o catálogo. O botão **Detectar novamente** atualiza as listagens. Todos os modelos listados, curados ou descobertos ao vivo, podem ser escolhidos no editor.
 
 - `GET /api/models` lista os modelos por agente instalado, cada um com `id` e `efforts`.
 

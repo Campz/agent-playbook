@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -14,6 +14,7 @@ describe('ligação com o orquestrador', () => {
   let home: string
   let cwd: string
   let app: LocalApp
+  const detectAll = async () => ({ exitCode: 0, stdout: '2.4.3', stderr: '' })
   const path = () => join(home, '.claude', 'CLAUDE.md')
   const block = () => [
     start,
@@ -24,7 +25,7 @@ describe('ligação com o orquestrador', () => {
   ].join('\n')
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'playbook-binding-'))
+    root = await mkdtemp(join(await realpath(tmpdir()), 'playbook-binding-'))
     home = join(root, 'home')
     cwd = join(root, 'project')
     await Promise.all([mkdir(home), mkdir(cwd)])
@@ -162,6 +163,56 @@ describe('ligação com o orquestrador', () => {
     expect(await readdir(home)).toEqual([])
     expect((await confirm('install', installation.token, 'opencode')).status).toBe(200)
     expect(await readFile(openCode, 'utf8')).toBe(block())
+    expect(await readdir(cwd)).toEqual(['.git'])
+  })
+
+  it.each([undefined, ''])('exibe os caminhos padrão com as variáveis em %j', async (value) => {
+    app = createLocalApp({
+      home, cwd, runCommand: detectAll,
+      codexHome: value, claudeConfigDir: value, xdgConfigHome: value,
+    })
+
+    expect(await statuses()).toEqual([
+      { id: 'claude', name: 'Claude Code', path: path(), status: 'missing' },
+      { id: 'codex', name: 'Codex', path: join(home, '.codex', 'AGENTS.md'), status: 'missing' },
+      { id: 'opencode', name: 'OpenCode', path: join(home, '.config', 'opencode', 'AGENTS.md'), status: 'missing' },
+    ])
+  })
+
+  it('exibe os caminhos configurados e instala os blocos fora da pasta pessoal', async () => {
+    const config = join(root, 'configuração dos agentes')
+    app = createLocalApp({
+      home, cwd, runCommand: detectAll,
+      codexHome: join(config, 'codex'),
+      claudeConfigDir: '../configuração dos agentes/claude',
+      xdgConfigHome: config,
+    })
+
+    const agents = await statuses()
+    expect(agents).toEqual([
+      { id: 'claude', name: 'Claude Code', path: join(config, 'claude', 'CLAUDE.md'), status: 'missing' },
+      { id: 'codex', name: 'Codex', path: join(config, 'codex', 'AGENTS.md'), status: 'missing' },
+      { id: 'opencode', name: 'OpenCode', path: join(config, 'opencode', 'AGENTS.md'), status: 'missing' },
+    ])
+    for (const agent of agents) {
+      const installation = await preview('install', agent.id)
+      expect(installation.createsFile).toBe(true)
+      const response = await confirm('install', installation.token, agent.id)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ ...agent, status: 'installed' })
+      expect(await readFile(agent.path, 'utf8')).toBe(block())
+    }
+    expect(await readdir(home)).toEqual([])
+    expect(await readdir(cwd)).toEqual(['.git'])
+  })
+
+  it('rejeita a gravação através de um diretório externo redirecionado por link simbólico', async () => {
+    const config = join(root, 'config')
+    app = createLocalApp({ home, cwd, runCommand: detectAll, xdgConfigHome: config })
+    const installation = await preview('install', 'opencode')
+    await symlink(cwd, config, 'dir')
+
+    expect((await confirm('install', installation.token, 'opencode')).status).toBe(500)
     expect(await readdir(cwd)).toEqual(['.git'])
   })
 

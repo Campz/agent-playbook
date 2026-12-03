@@ -11,5 +11,13 @@ const runCommand: CommandRunner = (command, args, cwd, timeout) =>
   })
 
 export function getLocalDependencies(port: number): AppDependencies {
-  return { home: homedir(), cwd: process.cwd(), runCommand, port }
+  return {
+    home: homedir(),
+    cwd: process.cwd(),
+    codexHome: process.env.CODEX_HOME,
+    claudeConfigDir: process.env.CLAUDE_CONFIG_DIR,
+    xdgConfigHome: process.env.XDG_CONFIG_HOME,
+    runCommand,
+    port,
+  }
 }

@@ -55,6 +55,9 @@ export type CommandRunner = (
 export type AppDependencies = {
   home: string
   cwd: string
+  codexHome?: string
+  claudeConfigDir?: string
+  xdgConfigHome?: string
   runCommand: CommandRunner
   /** The port the server listens on; only requests addressed to it are accepted. */
   port: number
@@ -172,7 +175,7 @@ export function createApp(dependencies: AppDependencies) {
     return Promise.all(agentAdapters.map((adapter) => adapter.detect({ cwd, runCommand })))
   }
 
-  app.route('/api/binding', createBindingRoutes(home, presets.markdownPath, () => detection ??= detectAgents()))
+  app.route('/api/binding', createBindingRoutes(dependencies, presets.markdownPath, () => detection ??= detectAgents()))
 
   function getInventory() {
     detection ??= detectAgents()

@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { AgentId, DetectedAgent } from '../detection.js'
 import type { Role } from '../playbook.js'
 import type { AppDependencies } from './app.js'
 import { delegationCommand } from './delegation.js'
 
 type DetectionEnvironment = Pick<AppDependencies, 'cwd' | 'runCommand'>
+export type AgentPathEnvironment = Pick<AppDependencies, 'home' | 'cwd' | 'codexHome' | 'claudeConfigDir' | 'xdgConfigHome'>
 
 type LiveModel = { id: string; efforts?: string[] }
 
@@ -18,7 +19,7 @@ type AgentIdentity = {
 type Assignment = NonNullable<Role['assignment']>
 
 export interface AgentAdapter extends AgentIdentity {
-  globalInstructionsPath(home: string): string
+  globalInstructionsPath(environment: AgentPathEnvironment): string
   detect(environment: DetectionEnvironment): Promise<DetectedAgent>
   listModels?(environment: AppDependencies): Promise<LiveModel[] | null>
   buildDelegationCommand(assignment: Assignment): string
@@ -30,7 +31,7 @@ const version = String.raw`v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)(?=\s|$)`
 
 function createVersionAdapter(
   identity: AgentIdentity,
-  globalInstructions: string,
+  globalInstructionsPath: AgentAdapter['globalInstructionsPath'],
   prefix: string,
   buildDelegationCommand: AgentAdapter['buildDelegationCommand'],
   listModels?: AgentAdapter['listModels'],
@@ -40,7 +41,7 @@ function createVersionAdapter(
 
   return {
     ...identity,
-    globalInstructionsPath: (home) => join(home, globalInstructions),
+    globalInstructionsPath,
     listModels,
     buildDelegationCommand,
     async detect({ cwd, runCommand }) {
@@ -68,10 +69,18 @@ function effortArgument(effort: string | undefined): string {
   return shellArgument(effort)
 }
 
-async function listCodexModels({ home }: AppDependencies): Promise<LiveModel[] | null> {
+function configDirectory({ home, cwd }: AgentPathEnvironment, configured: string | undefined, defaultDirectory: string) {
+  return configured ? resolve(cwd, configured) : resolve(home, defaultDirectory)
+}
+
+function codexDirectory(environment: AgentPathEnvironment) {
+  return configDirectory(environment, environment.codexHome, '.codex')
+}
+
+async function listCodexModels(environment: AppDependencies): Promise<LiveModel[] | null> {
   try {
     const cache: { models?: unknown } | null = JSON.parse(
-      await readFile(join(home, '.codex', 'models_cache.json'), 'utf8'),
+      await readFile(join(codexDirectory(environment), 'models_cache.json'), 'utf8'),
     )
     if (!Array.isArray(cache?.models)) return null
 
@@ -107,21 +116,20 @@ async function listOpenCodeModels({ cwd, runCommand }: AppDependencies): Promise
 
 const claudeCode = createVersionAdapter(
   { id: 'claude', name: 'Claude Code', binary: 'claude' },
-  '.claude/CLAUDE.md',
+  (environment) => join(configDirectory(environment, environment.claudeConfigDir, '.claude'), 'CLAUDE.md'),
   'claude(?: code)?',
   ({ modelId, effort }) => delegationCommand(`claude -p --dangerously-skip-permissions --model ${shellArgument(modelId)} --effort ${effortArgument(effort)}`),
 )
 const codex = createVersionAdapter(
   { id: 'codex', name: 'Codex', binary: 'codex' },
-  // Like the model cache, the instruction path uses the injected home.
-  '.codex/AGENTS.md',
+  (environment) => join(codexDirectory(environment), 'AGENTS.md'),
   'codex(?:-cli)?',
   ({ modelId, effort }) => delegationCommand(`codex exec --dangerously-bypass-approvals-and-sandbox -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)}`),
   listCodexModels,
 )
 const openCode = createVersionAdapter(
   { id: 'opencode', name: 'OpenCode', binary: 'opencode' },
-  '.config/opencode/AGENTS.md',
+  (environment) => join(configDirectory(environment, environment.xdgConfigHome, '.config'), 'opencode', 'AGENTS.md'),
   'opencode',
   ({ modelId }) => delegationCommand(`opencode run --auto -m ${shellArgument(modelId)}`),
   listOpenCodeModels,

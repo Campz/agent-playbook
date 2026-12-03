@@ -92,6 +92,26 @@ describe('catálogo pela API', () => {
     expect(runCommand).toHaveBeenCalledWith('opencode', ['models'], home, 30_000)
   })
 
+  it('lê o cache no diretório configurado por CODEX_HOME', async () => {
+    const codexHome = join(home, 'configuração do Codex')
+    await mkdir(codexHome)
+    await writeFile(join(codexHome, 'models_cache.json'), JSON.stringify({
+      models: [{ slug: 'codex-personalizado', supported_reasoning_levels: [{ effort: 'high' }] }],
+    }))
+    const [, codex] = await inventory(createLocalApp({ home, cwd: home, runCommand, codexHome }))
+
+    expect(codex).not.toHaveProperty('liveListing')
+    expect(codex.models).toContainEqual({ id: 'codex-personalizado', efforts: ['high'] })
+    expect(codex.models.map(({ id }) => id)).not.toContain('codex-live')
+  })
+
+  it('usa o cache padrão com CODEX_HOME vazio', async () => {
+    const [, codex] = await inventory(createLocalApp({ home, cwd: home, runCommand, codexHome: '' }))
+
+    expect(codex).not.toHaveProperty('liveListing')
+    expect(codex.models).toContainEqual({ id: 'codex-live', efforts: ['medium', 'xhigh'] })
+  })
+
   it.each([
     { scenario: 'tempo esgotado', result: new Error('Command timed out') },
     { scenario: 'saída inválida', result: { exitCode: 0, stdout: 'Atualizando catálogo…\nprovider/\n', stderr: '' } },
