@@ -4,6 +4,7 @@ import type { Context } from 'hono'
 import { basename, dirname, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import { driveListPath } from '../context.js'
 import type { AppContext, FolderError, FolderShortcuts, RecentProject } from '../context.js'
 import type { DetectedAgent } from '../detection.js'
 import type { Models } from '../models.js'
@@ -19,7 +20,7 @@ import { listModels } from './model-inventory.js'
 import { renderPlaybookMarkdown } from './playbook-markdown.js'
 import { createPresetStore, createProjectPlaybookStore, defaultPlaybook, isPresetId, presetNameError } from './playbook-store.js'
 import { ensurePlaybookExcluded } from './git-exclude.js'
-import { folderError, listFolder } from './folder-browser.js'
+import { folderError, listDrives, listFolder } from './folder-browser.js'
 import { applyProjectOperationsOver, diffProjectPlaybook } from './project-operations.js'
 import type { ProjectOperations } from './project-operations.js'
 import { createRecentProjectsStore } from './recent-projects.js'
@@ -53,18 +54,22 @@ export type CommandRunner = (
 ) => Promise<CommandResult>
 
 export type AppDependencies = {
+  /** The operating system the app runs on, as `process.platform` names it. */
+  platform: NodeJS.Platform
   home: string
   cwd: string
   codexHome?: string
   claudeConfigDir?: string
   xdgConfigHome?: string
   runCommand: CommandRunner
+  /** Windows only: whether a drive root such as `D:\` exists. Probes the file system when absent. */
+  driveExists?: (root: string) => Promise<boolean>
   /** The port the server listens on; only requests addressed to it are accepted. */
   port: number
 }
 
 export function createApp(dependencies: AppDependencies) {
-  const { home, cwd, runCommand, port } = dependencies
+  const { platform, home, cwd, runCommand, port, driveExists } = dependencies
   const app = new Hono()
   app.use('*', localAccessGuard(port))
   const presets = createPresetStore(home)
@@ -190,7 +195,7 @@ export function createApp(dependencies: AppDependencies) {
 
   async function renderMarkdown(roles: Playbook) {
     const invalidAssignments = await getInvalidAssignments(roles)
-    return renderPlaybookMarkdown(roles, agentAdapters, invalidAssignments)
+    return renderPlaybookMarkdown(roles, agentAdapters, invalidAssignments, platform)
   }
 
   function saveInOrder<T>(save: () => Promise<T>) {
@@ -653,7 +658,10 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/folders', async (c) => {
     c.header('Cache-Control', 'no-store')
-    const listing = await listFolder(c.req.query('path') || home, c.req.query('hidden') === 'true')
+    const path = c.req.query('path') || home
+    const listing = platform === 'win32' && path === driveListPath
+      ? await listDrives(driveExists)
+      : await listFolder(path, c.req.query('hidden') === 'true', platform)
     if ('error' in listing) return c.json(listing, folderErrorStatus[listing.error])
     return c.json(listing)
   })
@@ -671,7 +679,7 @@ export function createApp(dependencies: AppDependencies) {
   app.post('/api/projects/open', async (c) => {
     const input = openProjectInput.safeParse(await c.req.json().catch(() => null))
     if (!input.success) return c.json(folderError('invalid_path'), 400)
-    const listing = await listFolder(input.data.path, false)
+    const listing = await listFolder(input.data.path, false, platform)
     if ('error' in listing) return c.json(listing, folderErrorStatus[listing.error])
     const project = await switchToProject(listing.path, false)
     if (!project) {

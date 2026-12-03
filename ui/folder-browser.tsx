@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { driveListPath } from '../src/context.js'
 import type { AppContext, FolderError, FolderListing, FolderShortcuts } from '../src/context.js'
 import { Dialog } from './dialog.js'
 import { strings } from './strings.js'
@@ -11,14 +12,18 @@ type Listing =
   | { state: 'ready'; listing: FolderListing }
   | { state: 'error'; path?: string; message: string }
 
-/** Breadcrumb segments of an absolute path: each one is the path up to and including it. */
+/**
+ * Breadcrumb segments of an absolute path: each one is the path up to and including it. Windows
+ * paths start at the list of drives.
+ */
 function segments(path: string) {
+  const drives = { name: text.drives, path: driveListPath }
+  if (path === driveListPath) return [drives]
   const windows = /^[a-zA-Z]:[\\/]/.test(path)
   const separator = windows ? '\\' : '/'
   const parts = path.split(/[\\/]/).filter(Boolean)
-  const result: { name: string; path: string }[] = []
+  const result: { name: string; path: string }[] = [windows ? drives : { name: '/', path: '/' }]
   let current = windows ? '' : '/'
-  if (!windows) result.push({ name: '/', path: '/' })
   for (const [index, part] of parts.entries()) {
     current = windows && index === 0 ? `${part}${separator}` : current.endsWith(separator) ? current + part : current + separator + part
     result.push({ name: part, path: current })
@@ -216,7 +221,7 @@ function FolderBrowserBody({ onOpened }: { onOpened: (context: AppContext) => vo
           <p className="folder-state muted">{showHidden ? text.empty : text.emptyVisible}</p>
         )}
         {listing.state === 'ready' && listing.listing.folders.length > 0 && (
-          <ul className="folder-list" ref={listRef} aria-label={text.subfolders(listing.listing.path)} onKeyDown={onListKeyDown}>
+          <ul className="folder-list" ref={listRef} aria-label={listing.listing.path === driveListPath ? text.drives : text.subfolders(listing.listing.path)} onKeyDown={onListKeyDown}>
             {listing.listing.folders.map(({ name, path, hidden, repository }) => (
               <li key={path} className={repository ? 'folder-row folder-row-repo' : 'folder-row'}>
                 <button type="button" className="folder-enter" title={path} onClick={() => go(path)}>
@@ -250,7 +255,7 @@ function FolderBrowserBody({ onOpened }: { onOpened: (context: AppContext) => vo
           <button
             type="button"
             className="btn btn-primary"
-            disabled={busy || listing.state !== 'ready'}
+            disabled={busy || listing.state !== 'ready' || listing.listing.path === driveListPath}
             onClick={() => listing.state === 'ready' && void open(listing.listing.path)}
           >
             {opening === currentPath ? text.opening : text.openCurrent}

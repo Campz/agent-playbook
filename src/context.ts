@@ -17,9 +17,16 @@ export type FolderEntry = {
   repository: boolean
 }
 
+/**
+ * Windows only: the pseudo-path of the list of drives, above every drive root. It is listed like a
+ * folder whose subfolders are the drive roots (`C:\`, `D:\`).
+ */
+export const driveListPath = '::drives'
+
 export type FolderListing = {
-  /** The listed folder, absolute and with symbolic links resolved. */
+  /** The listed folder, absolute and with symbolic links resolved, or `driveListPath`. */
   path: string
+  /** The folder above, `driveListPath` above a Windows drive root, or null at the top. */
   parent: string | null
   repository: boolean
   folders: FolderEntry[]

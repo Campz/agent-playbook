@@ -8,10 +8,10 @@ export type LocalApp = ReturnType<typeof createLocalApp>
 
 /**
  * The app as the browser UI reaches it: requests addressed to the server's own host and port,
- * and state-changing ones marked as coming from its own origin.
+ * and state-changing ones marked as coming from its own origin. The platform is Linux unless given.
  */
-export function createLocalApp(dependencies: Omit<AppDependencies, 'port'>) {
-  const app = createApp({ ...dependencies, port: localPort })
+export function createLocalApp(dependencies: Omit<AppDependencies, 'port' | 'platform'> & Partial<Pick<AppDependencies, 'platform'>>) {
+  const app = createApp({ platform: 'linux', ...dependencies, port: localPort })
   return {
     request(path: string, init: RequestInit = {}) {
       const headers = new Headers(init.headers)

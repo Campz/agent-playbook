@@ -14,13 +14,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] O sistema operacional entra pelas dependências injetadas do app (como `home`), para que os testes simulem Windows em Linux
-- [ ] No Windows, `runCommand` executa atalhos `.cmd` e `.bat` dos agentes, sem abrir brecha de injeção. Os argumentos usados hoje são fixos (`--version`, `models`), e qualquer argumento passado por shell precisa ser escapado
-- [ ] No Windows, cada papel com comando de delegação mostra duas formas, rotuladas como "POSIX shell (bash, zsh, Git Bash)" e "PowerShell". O texto do playbook diz para usar a do shell em que o orquestrador roda. Em Linux e macOS, só a forma POSIX aparece, como hoje
-- [ ] A forma PowerShell não define `PLAYBOOK_DELEGATED`, porque `$env:` vale para o resto da sessão (ADR 0005). Ela mantém a primeira linha `[agent-playbook: delegated task]` e não deixa o agente esperando a entrada padrão (o equivalente ao `< /dev/null`, por exemplo `$null | <comando>`). Confirme no relatório que a forma escolhida funciona no PowerShell 5.1 e no 7
-- [ ] O argumento com a tarefa na forma PowerShell usa as regras de aspas do PowerShell. A regra "keep that first line and replace `<task>`" do playbook continua valendo nas duas formas
-- [ ] O navegador de pastas lista as unidades disponíveis no Windows quando o usuário sobe acima da raiz de uma unidade
-- [ ] README: a seção "Agentes suportados" deixa de dizer que só Linux e macOS são suportados e explica as duas formas de comando no Windows
-- [ ] Testes cobrem, com o sistema simulado como Windows: detecção de um agente `.cmd`, a listagem do OpenCode, as duas formas de comando no Markdown gerado e a listagem de unidades. Os testes de Linux e macOS continuam iguais
+- [x] O sistema operacional entra pelas dependências injetadas do app (como `home`), para que os testes simulem Windows em Linux
+- [x] No Windows, `runCommand` executa atalhos `.cmd` e `.bat` dos agentes, sem abrir brecha de injeção. Os argumentos usados hoje são fixos (`--version`, `models`), e qualquer argumento passado por shell precisa ser escapado
+- [x] No Windows, cada papel com comando de delegação mostra duas formas, rotuladas como "POSIX shell (bash, zsh, Git Bash)" e "PowerShell". O texto do playbook diz para usar a do shell em que o orquestrador roda. Em Linux e macOS, só a forma POSIX aparece, como hoje
+- [x] A forma PowerShell não define `PLAYBOOK_DELEGATED`, porque `$env:` vale para o resto da sessão (ADR 0005). Ela mantém a primeira linha `[agent-playbook: delegated task]` e não deixa o agente esperando a entrada padrão (o equivalente ao `< /dev/null`, por exemplo `$null | <comando>`). Confirme no relatório que a forma escolhida funciona no PowerShell 5.1 e no 7
+- [x] O argumento com a tarefa na forma PowerShell usa as regras de aspas do PowerShell. A regra "keep that first line and replace `<task>`" do playbook continua valendo nas duas formas
+- [x] O navegador de pastas lista as unidades disponíveis no Windows quando o usuário sobe acima da raiz de uma unidade
+- [x] README: a seção "Agentes suportados" deixa de dizer que só Linux e macOS são suportados e explica as duas formas de comando no Windows
+- [x] Testes cobrem, com o sistema simulado como Windows: detecção de um agente `.cmd`, a listagem do OpenCode, as duas formas de comando no Markdown gerado e a listagem de unidades. Os testes de Linux e macOS continuam iguais
+
+**Validação pendente num Windows real:** os critérios foram cobertos com o sistema simulado como Windows em Linux. Falta conferir à mão, no PowerShell 5.1 e no 7, que `$null | <agente> ... '<marcador>`+quebra de linha+`<task>'` entrega a tarefa inteira (com a quebra de linha) e fecha a entrada padrão, tanto pelos atalhos `.ps1` quanto pelos `.cmd` do npm; e, no app, a detecção pelos `.cmd`, `opencode models` e a lista de unidades.

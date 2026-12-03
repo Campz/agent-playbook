@@ -1,5 +1,6 @@
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { driveListPath } from '../context.js'
 import type { FolderEntry, FolderError, FolderListing } from '../context.js'
 
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
@@ -31,7 +32,7 @@ async function isDirectory(path: string) {
  * The subfolders of one folder, one level deep. Only names are read: no file names or contents
  * leave this function. Symbolic links count only when they point to a folder.
  */
-export async function listFolder(path: string, includeHidden: boolean): Promise<FolderListing | FolderError> {
+export async function listFolder(path: string, includeHidden: boolean, platform: NodeJS.Platform): Promise<FolderListing | FolderError> {
   if (!isAbsolute(path)) return folderError('invalid_path')
   let folder: string
   try {
@@ -53,7 +54,7 @@ export async function listFolder(path: string, includeHidden: boolean): Promise<
     const parent = dirname(folder)
     return {
       path: folder,
-      parent: parent === folder ? null : parent,
+      parent: parent !== folder ? parent : platform === 'win32' ? driveListPath : null,
       repository: await stat(join(folder, '.git')).then(() => true, () => false),
       folders: folders
         .filter((entry) => entry !== undefined)
@@ -61,5 +62,25 @@ export async function listFolder(path: string, includeHidden: boolean): Promise<
     }
   } catch (error) {
     return failure(error)
+  }
+}
+
+const isDriveRoot = (root: string) => stat(root).then((stats) => stats.isDirectory(), () => false)
+
+/** Windows: the drive roots that exist, `A:\` to `Z:\`, listed as the folders of `driveListPath`. */
+export async function listDrives(driveExists: (root: string) => Promise<boolean> = isDriveRoot): Promise<FolderListing> {
+  const roots = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`)
+  const present = await Promise.all(roots.map((root) => driveExists(root).catch(() => false)))
+  const drives = roots.filter((_, index) => present[index])
+  return {
+    path: driveListPath,
+    parent: null,
+    repository: false,
+    folders: await Promise.all(drives.map(async (root) => ({
+      name: root.slice(0, 2),
+      path: root,
+      hidden: false,
+      repository: await stat(join(root, '.git')).then(() => true, () => false),
+    }))),
   }
 }

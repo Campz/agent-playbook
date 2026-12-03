@@ -16,7 +16,12 @@ O app instala o bloco de ligação no arquivo de instruções globais indicado. 
 
 Os comandos de delegação rodam sem sandbox e sem pedir confirmação, para que o orquestrador delegue sem depender do desenvolvedor; o agente delegado tem as mesmas permissões do orquestrador.
 
-**Limitações conhecidas:** só Linux e macOS são suportados. No Windows, a detecção não acha os atalhos `.cmd` do npm e os comandos gerados são de shell POSIX. Se a listagem ao vivo falhar, inclusive quando `opencode models` exceder 30 s, a aba Agentes avisa que só os modelos curados estão sendo exibidos e sugere **Detectar novamente**.
+Linux, macOS e Windows são suportados. No Windows, o app encontra os agentes instalados como `.exe` ou como atalhos `.cmd` do npm, e o navegador de pastas lista as unidades (`C:\`, `D:\`) acima da raiz de cada uma. Como os orquestradores não usam o mesmo shell no Windows (o Claude Code roda comandos pelo Git Bash; o Codex e o OpenCode, pelo PowerShell), o playbook gerado no Windows traz cada comando em duas formas, e o orquestrador usa a do shell em que roda:
+
+- **POSIX shell (bash, zsh, Git Bash):** a mesma forma de Linux e macOS, mostrada na tabela.
+- **PowerShell:** `$null | <binário> <argumentos> '[agent-playbook: delegated task]` + quebra de linha + `<prompt>'`. O `$null |` fecha a entrada padrão, como o `< /dev/null`. A tarefa vai entre aspas simples, com cada `'` escrita como `''`. Essa forma não define `PLAYBOOK_DELEGATED`, porque `$env:` valeria para o resto da sessão do orquestrador; a primeira linha da tarefa basta para o bloco de ligação reconhecer o delegado.
+
+**Limitações conhecidas:** se a listagem ao vivo falhar, inclusive quando `opencode models` exceder 30 s, a aba Agentes avisa que só os modelos curados estão sendo exibidos e sugere **Detectar novamente**.
 
 ## Desenvolvimento
 

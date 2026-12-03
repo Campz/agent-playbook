@@ -21,6 +21,7 @@ describe('acesso ao servidor local', () => {
     await Promise.all([mkdir(home), mkdir(cwd)])
     execFileSync('git', ['init', '--quiet', '--template='], { cwd })
     app = createApp({
+      platform: 'linux',
       home,
       cwd,
       port: localPort,

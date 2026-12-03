@@ -27,6 +27,7 @@ export const strings = {
     empty: 'Esta pasta não tem subpastas.',
     emptyVisible: 'Esta pasta não tem subpastas visíveis.',
     subfolders: (path: string) => `Subpastas de ${path}`,
+    drives: 'Unidades',
     repository: 'Git',
     open: 'Abrir',
     opening: 'Abrindo…',
