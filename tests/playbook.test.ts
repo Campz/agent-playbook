@@ -112,9 +112,9 @@ describe('playbook global', () => {
       expect(markdown).toContain(`## ${name}\n\n**When to use**\n\n${whenToUse}`)
     }
     for (const command of [
-      delegated('claude -p --model claude-opus-5-5 --effort high'),
-      delegated('codex exec -m gpt-6.2-sol -c model_reasoning_effort=medium'),
-      delegated('opencode run -m opencode/flint-40b-free'),
+      delegated('claude -p --dangerously-skip-permissions --model claude-opus-5-5 --effort high'),
+      delegated('codex exec --dangerously-bypass-approvals-and-sandbox -m gpt-6.2-sol -c model_reasoning_effort=medium'),
+      delegated('opencode run --auto -m opencode/flint-40b-free'),
     ]) {
       expect(markdown).toContain('```sh\n' + command + '\n```')
     }
@@ -178,14 +178,14 @@ describe('playbook global', () => {
       const section = sections.find((section) => section.startsWith(name + '\n'))
       expect(section?.trim()).toBe(`${name}\n\n**When to use**\n\n${role.whenToUse}\n\nDo this work yourself. The configured assignment is unavailable.`)
     }
-    expect(markdown).toContain(delegated('codex exec -m gpt-6.2-sol -c model_reasoning_effort=low'))
-    expect(markdown).toContain(delegated('codex exec -m modelo-live -c model_reasoning_effort=medium'))
+    expect(markdown).toContain(delegated('codex exec --dangerously-bypass-approvals-and-sandbox -m gpt-6.2-sol -c model_reasoning_effort=low'))
+    expect(markdown).toContain(delegated('codex exec --dangerously-bypass-approvals-and-sandbox -m modelo-live -c model_reasoning_effort=medium'))
     expect(await (await preview(playbook)).json()).toEqual({ markdown })
 
     claudeInstalled = true
     expect((await app.request('/api/detection', { method: 'POST' })).status).toBe(200)
     expect(await validation()).toEqual({ invalidAssignments: invalidAssignments.slice(1) })
-    expect((await (await preview(playbook)).json()).markdown).toContain(delegated('claude -p --model claude-opus-5-5 --effort high'))
+    expect((await (await preview(playbook)).json()).markdown).toContain(delegated('claude -p --dangerously-skip-permissions --model claude-opus-5-5 --effort high'))
   })
 
   it('mantém o playbook global ausente até o primeiro salvamento', async () => {

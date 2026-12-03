@@ -106,21 +106,21 @@ const claudeCode = createVersionAdapter(
   { id: 'claude', name: 'Claude Code', binary: 'claude' },
   '.claude/CLAUDE.md',
   'claude(?: code)?',
-  ({ modelId, effort }) => delegationCommand(`claude -p --model ${shellArgument(modelId)} --effort ${effortArgument(effort)}`),
+  ({ modelId, effort }) => delegationCommand(`claude -p --dangerously-skip-permissions --model ${shellArgument(modelId)} --effort ${effortArgument(effort)}`),
 )
 const codex = createVersionAdapter(
   { id: 'codex', name: 'Codex', binary: 'codex' },
   // Like the model cache, the instruction path uses the injected home.
   '.codex/AGENTS.md',
   'codex(?:-cli)?',
-  ({ modelId, effort }) => delegationCommand(`codex exec -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)}`),
+  ({ modelId, effort }) => delegationCommand(`codex exec --dangerously-bypass-approvals-and-sandbox -m ${shellArgument(modelId)} -c model_reasoning_effort=${effortArgument(effort)}`),
   listCodexModels,
 )
 const openCode = createVersionAdapter(
   { id: 'opencode', name: 'OpenCode', binary: 'opencode' },
   '.config/opencode/AGENTS.md',
   'opencode',
-  ({ modelId }) => delegationCommand(`opencode run -m ${shellArgument(modelId)}`),
+  ({ modelId }) => delegationCommand(`opencode run --auto -m ${shellArgument(modelId)}`),
   listOpenCodeModels,
 )
 

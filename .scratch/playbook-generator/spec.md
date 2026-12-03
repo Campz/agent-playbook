@@ -108,7 +108,7 @@ Nada do que é pessoal vai para o repositório compartilhado: o playbook do proj
 
 64. As an orquestrador, I want the generated markdown in English, so that I follow instructions consistently.
 65. As an orquestrador, I want each papel listed with its "quando usar", so that I can decide which papel a piece of work belongs to.
-66. As an orquestrador, I want the exact delegation command for each atribuição (e.g. `codex exec` with modelo and esforço, `opencode run` with modelo/variant, `claude -p` with modelo and esforço), so that I don't have to guess CLI flags.
+66. As an orquestrador, I want the exact delegation command for each atribuição (e.g. `codex exec` with modelo and esforço, `opencode run` with modelo, `claude -p` with modelo and esforço) to run without sandboxing or confirmations, so that I don't have to guess CLI flags or depend on developer interaction.
 67. As an orquestrador, I want to be told to use my native subagents when an atribuição points to my own agente, so that I don't spawn a redundant external process.
 68. As an orquestrador, I want a rule to delegate one task at a time in the same working directory, so that parallel delegations don't conflict.
 69. As an orquestrador, I want a rule that if a delegation fails I do the work myself and tell the developer which papel failed, so that work is never silently dropped.
