@@ -1,16 +1,26 @@
-# 25: Decidir se o app suporta Windows
+# 25: Suporte total a Windows
 
-**What to build:** Hoje o app só funciona de ponta a ponta em Linux e macOS. No Windows:
+**What to build:** O app passa a funcionar no Windows no mesmo nível de Linux e macOS (decisão em `docs/adr/0005-suporte-total-a-windows.md`). Diagnóstico feito pela leitura do código, sem teste num Windows real:
 
-- a detecção usa `execFile` sem shell, que não encontra os atalhos `.cmd` que o npm instala (`claude.cmd`, `codex.cmd`), então nenhum agente seria detectado;
-- os comandos de delegação gerados são de shell POSIX (`PLAYBOOK_DELEGATED=1 comando ...` e aspas simples), que não rodam no PowerShell nem no cmd;
-- os caminhos das instruções globais seguem as convenções de Linux e macOS.
+**O que já deve funcionar no Windows**
+- O servidor local sobe e o navegador abre pela biblioteca `open`, que é multiplataforma.
+- O modo projeto chama `git` por `execFile`, e o `git.exe` é encontrado normalmente.
+- `~/.claude`, `~/.codex` e `~/.config/opencode` viram `%USERPROFILE%\.claude` e assim por diante, os lugares onde esses agentes procuram no Windows. Os dados do app ficam em `%USERPROFILE%\.config\agent-playbook`, o que funciona, embora fuja da convenção do Windows.
 
-Falta decidir se o Windows entra no escopo. Se entrar, o playbook precisa de comandos para PowerShell (por exemplo `$env:PLAYBOOK_DELEGATED=1; codex exec ...`), ou de uma forma de passar a variável que funcione nos dois shells, e a detecção precisa resolver os `.cmd`. Se não entrar, o app avisa ao iniciar no Windows que o sistema não é suportado.
+**O que quebra**
+1. **Detecção.** `runCommand` (`src/server/environment.ts`) usa `execFile` sem shell. Agentes instalados pelo npm viram atalhos `.cmd` (`claude.cmd`, `codex.cmd`), que o `execFile` não encontra nem executa sem shell desde o Node 18.20.2 e 20.12.2 (CVE-2024-27980). Agentes instalados como `.exe` nativo (como o instalador do Claude Code) são encontrados. A falha pesa: o editor só oferece modelos de agentes detectados, e só esses recebem o bloco de ligação. Sem detecção, o app não serve para nada. `opencode models` passa pelo mesmo `runCommand`.
+2. **Comandos de delegação.** `PLAYBOOK_DELEGATED=1 <comando> "<marcador>\n<task>" < /dev/null` (`src/server/delegation.ts`) é sintaxe POSIX. O Claude Code roda comandos pelo Git Bash no Windows, então funcionaria. O Codex e o OpenCode usam PowerShell, onde a atribuição `VAR=1` e o `< /dev/null` não funcionam.
+3. **Navegador de pastas.** `src/server/folder-browser.ts` sobe com `dirname`. Não há como sair de uma unidade (`C:\`) para outra (`D:\`).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
-- [ ] Decisão registrada (suportar ou não), em ADR se for suportar
-- [ ] Critérios de implementação definidos a partir da decisão
+- [ ] O sistema operacional entra pelas dependências injetadas do app (como `home`), para que os testes simulem Windows em Linux
+- [ ] No Windows, `runCommand` executa atalhos `.cmd` e `.bat` dos agentes, sem abrir brecha de injeção. Os argumentos usados hoje são fixos (`--version`, `models`), e qualquer argumento passado por shell precisa ser escapado
+- [ ] No Windows, cada papel com comando de delegação mostra duas formas, rotuladas como "POSIX shell (bash, zsh, Git Bash)" e "PowerShell". O texto do playbook diz para usar a do shell em que o orquestrador roda. Em Linux e macOS, só a forma POSIX aparece, como hoje
+- [ ] A forma PowerShell não define `PLAYBOOK_DELEGATED`, porque `$env:` vale para o resto da sessão (ADR 0005). Ela mantém a primeira linha `[agent-playbook: delegated task]` e não deixa o agente esperando a entrada padrão (o equivalente ao `< /dev/null`, por exemplo `$null | <comando>`). Confirme no relatório que a forma escolhida funciona no PowerShell 5.1 e no 7
+- [ ] O argumento com a tarefa na forma PowerShell usa as regras de aspas do PowerShell. A regra "keep that first line and replace `<task>`" do playbook continua valendo nas duas formas
+- [ ] O navegador de pastas lista as unidades disponíveis no Windows quando o usuário sobe acima da raiz de uma unidade
+- [ ] README: a seção "Agentes suportados" deixa de dizer que só Linux e macOS são suportados e explica as duas formas de comando no Windows
+- [ ] Testes cobrem, com o sistema simulado como Windows: detecção de um agente `.cmd`, a listagem do OpenCode, as duas formas de comando no Markdown gerado e a listagem de unidades. Os testes de Linux e macOS continuam iguais
